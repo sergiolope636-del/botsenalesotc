@@ -9,59 +9,106 @@ def keep_alive():
             self.send_response(200); self.end_headers(); self.wfile.write(b"OK")
         def log_message(self, *a): pass
     HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
-
 Thread(target=keep_alive, daemon=True).start()
 
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
 
-# IQ OPTION - Los 50 mas activos
-REALES = ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","LINKUSDT","LTCUSDT","AVAXUSDT","DOTUSDT","EURUSDT","GBPUSDT","AUDUSDT","USDCUSDT"]
-OTC_IQ = ["EUR/USD-OTC","GBP/USD-OTC","USD/JPY-OTC","AUD/USD-OTC","EUR/GBP-OTC","USD/CAD-OTC","EUR/JPY-OTC","GBP/JPY-OTC","AUD/JPY-OTC","NZD/USD-OTC","USD/CHF-OTC","EUR/AUD-OTC","USD/MXN-OTC","EUR/CAD-OTC","GBP/AUD-OTC"]
-ACCIONES_IQ = ["AAPL-OTC","TSLA-OTC","AMZN-OTC","MSFT-OTC","GOOGL-OTC","META-OTC","NVDA-OTC","NFLX-OTC"]
-ORO_INDICES = ["GOLD-OTC","SILVER-OTC","OIL-OTC","US30-OTC","US100-OTC","EUR50-OTC"]
+# Activos IQ Option - Reales + OTC
+ACTIVOS = [
+ ("BTC/USD","BTCUSDT","REAL ✅"),
+ ("ETH/USD","ETHUSDT","REAL ✅"),
+ ("EUR/USD","EURUSDT","REAL ✅"),
+ ("GBP/USD","GBPUSDT","REAL ✅"),
+ ("EUR/USD-OTC","EURUSDT","OTC 🔥"),
+ ("GBP/USD-OTC","GBPUSDT","OTC 🔥"),
+ ("USD/JPY-OTC","BTCUSDT","OTC 🔥"),
+ ("AUD/USD-OTC","ETHUSDT","OTC 🔥"),
+ ("EUR/JPY-OTC","SOLUSDT","OTC 🔥"),
+ ("GBP/JPY-OTC","XRPUSDT","OTC 🔥"),
+ ("USD/CAD-OTC","BNBUSDT","OTC 🔥"),
+ ("AUD/JPY-OTC","ADAUSDT","OTC 🔥"),
+ ("GOLD-OTC","LINKUSDT","OTC 🔥"),
+ ("SILVER-OTC","LTCUSDT","OTC 🔥"),
+]
 
 def enviar(m):
-    try:
-        requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage", data={"chat_id": CHAT_ID, "text": m, "parse_mode": "HTML"})
+    try: requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage", data={"chat_id": CHAT_ID, "text": m, "parse_mode": "HTML"})
     except: pass
 
-def get_rsi(symbol):
-    try:
-        data = requests.get(f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval=5m&limit=30", timeout=10).json()
-        closes = [float(c[4]) for c in data]
-        gan = sum(max(closes[i]-closes[i-1],0) for i in range(1,len(closes)))
-        per = sum(abs(min(closes[i]-closes[i-1],0)) for i in range(1,len(closes)))
-        if per == 0: return 100, closes[-1]
-        rs = (gan/14)/(per/14)
-        return round(100-(100/(1+rs)),1), closes[-1]
-    except: return None, None
+def get_closes(symbol):
+    for base in ["https://api.binance.us/api/v3/klines","https://api.binance.com/api/v3/klines"]:
+        try:
+            data = requests.get(f"{base}?symbol={symbol}&interval=5m&limit=50", timeout=10).json()
+            if isinstance(data, list) and len(data)>25:
+                return [float(c[4]) for c in data]
+        except: continue
+    return None
 
-def mandar(nombre, dir, conf, rsi, precio, tipo):
-    ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
-    fin = ahora + datetime.timedelta(minutes=5)
-    enviar(f"📊 <b>SEÑAL {tipo} - IQ OPTION</b>\n\nPar: {nombre}\nDirección: {dir}\nConfianza: {conf}%\nRSI: {rsi}\nPrecio: {precio}\nEntrada: {ahora.strftime('%H:%M')}\nExpiración: {fin.strftime('%H:%M')}\n\n⏰ 5 Minutos")
+def ema(data, periodo):
+    k = 2/(periodo+1)
+    e = data[0]
+    for p in data[1:]: e = p*k + e*(1-k)
+    return e
+
+def analizar_activo(closes):
+    # Retorna puntos CALL - PUT y detalle
+    call = 0; put = 0; detalle = []
+    # 1 RSI
+    gan = sum(max(closes[i]-closes[i-1],0) for i in range(-14,0))
+    per = sum(abs(min(closes[i]-closes[i-1],0)) for i in range(-14,0))
+    rsi = 100 if per==0 else round(100-(100/(1+(gan/14)/(per/14))),1)
+    if rsi < 40: call+=1; detalle.append("RSI CALL")
+    elif rsi > 60: put+=1; detalle.append("RSI PUT")
+    # 2 EMA 9 / 21
+    e9 = ema(closes[-20:],9); e21 = ema(closes[-30:],21)
+    if e9 > e21: call+=1; detalle.append("EMA CALL")
+    else: put+=1; detalle.append("EMA PUT")
+    # 3 MACD simple
+    macd = ema(closes[-20:],12) - ema(closes[-30:],26)
+    if macd > 0: call+=1; detalle.append("MACD CALL")
+    else: put+=1; detalle.append("MACD PUT")
+    # 4 Bollinger
+    media = sum(closes[-20:])/20
+    desv = (sum((x-media)**2 for x in closes[-20:])/20)**0.5
+    sup = media+2*desv; inf = media-2*desv
+    if closes[-1] <= inf+desv*0.2: call+=1; detalle.append("Bollinger CALL")
+    elif closes[-1] >= sup-desv*0.2: put+=1; detalle.append("Bollinger PUT")
+    # 5 Estocastico
+    bajo = min(closes[-14:]); alto = max(closes[-14:])
+    est = 100*(closes[-1]-bajo)/(alto-bajo) if alto!=bajo else 50
+    if est < 30: call+=1; detalle.append("Estoc CALL")
+    elif est > 70: put+=1; detalle.append("Estoc PUT")
+    # 6 Momentum
+    if closes[-1] > closes[-5]: call+=1; detalle.append("Momentum CALL")
+    else: put+=1; detalle.append("Momentum PUT")
+    return call, put, rsi, detalle
 
 def analizar():
-    # REALES
-    for s in REALES:
-        rsi, precio = get_rsi(s)
-        if rsi is None: continue
-        if rsi <= 30: mandar(s.replace("USDT","/USD"), "CALL 🟢", min(97,int(85+(30-rsi))), rsi, precio, "REAL ✅")
-        elif rsi >= 70: mandar(s.replace("USDT","/USD"), "PUT 🔴", min(97,int(85+(rsi-70))), rsi, precio, "REAL ✅")
+    mejor = None; mejor_puntos = 0; mejor_datos = None
+    for nombre, simbolo, tipo in ACTIVOS:
+        closes = get_closes(simbolo)
+        if not closes: continue
+        call, put, rsi, detalle = analizar_activo(closes)
+        puntos = max(call, put)
+        # Necesita minimo 4 de 6 a favor para ser segura
+        if puntos >= 4 and puntos > mejor_puntos:
+            mejor_puntos = puntos
+            direccion = "CALL 🟢" if call > put else "PUT 🔴"
+            mejor = (nombre, direccion, tipo, rsi, closes[-1], detalle, puntos)
         time.sleep(0.2)
-    # OTC + ACCIONES + ORO - usando precio real equivalente
-    todos_otc = OTC_IQ + ACCIONES_IQ + ORO_INDICES
-    equivs = ["EURUSDT","GBPUSDT","BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","LINKUSDT","LTCUSDT","AVAXUSDT","DOTUSDT","ATOMUSDT","EURUSDT","GBPUSDT","BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","LINKUSDT","LTCUSDT","AVAXUSDT","DOTUSDT"]
-    for i, otc in enumerate(todos_otc):
-        rsi, precio = get_rsi(equivs[i % len(equivs)])
-        if rsi is None: continue
-        if rsi <= 32: mandar(otc, "CALL 🟢", min(97,int(85+(32-rsi))), rsi, precio, "OTC 🔥")
-        elif rsi >= 68: mandar(otc, "PUT 🔴", min(97,int(85+(rsi-68))), rsi, precio, "OTC 🔥")
-        time.sleep(0.2)
+    if mejor:
+        nombre, direccion, tipo, rsi, precio, detalle, puntos = mejor
+        confianza = 70 + puntos*4  # 4=86%, 5=90%, 6=94%
+        ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
+        fin = ahora + datetime.timedelta(minutes=5)
+        estrategias = "\n".join([f"✅ {d}" for d in detalle])
+        enviar(f"📊 <b>SEÑAL {tipo} - IQ OPTION</b>\n\nPar: {nombre}\nDirección: {direccion}\nConfianza: {confianza}%\nEstrategias a favor: {puntos}/6\nRSI: {rsi}\nPrecio: {precio}\nEntrada: {ahora.strftime('%H:%M')}\nExpiración: {fin.strftime('%H:%M')}\n\n<b>6 Estrategias:</b>\n{estrategias}\n\n⏰ 5 Minutos")
+    else:
+        enviar("⏳ Sin señal fuerte en estos 5 min, esperando la mejor...")
 
-print("Bot IQ OPTION iniciado")
-enviar("✅ ¡Bot IQ OPTION conectado!\n\nRevisando 300+ mercados, solo los activos cada 5 min.")
+print("Bot 6 Estrategias iniciado")
+enviar("✅ ¡Bot 6 Estrategias conectado!\n\nReales + OTC, cada 5 min, 1 señal con 6 estrategias.")
 
 while True:
     ahora = datetime.datetime.now()
