@@ -112,7 +112,6 @@ enviar("✅ ¡Bot 6 Estrategias conectado!\n\nReales + OTC, cada 5 min, 1 señal
 
 while True:
     ahora = datetime.datetime.now()
-    if ahora.second == 45 and ahora.minute % 5 == 0:
-        analizar()
+            if ahora.second == 30 and ahora.minute % 5 == 3:
         time.sleep(1)
     time.sleep(0.5)
