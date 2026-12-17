@@ -112,6 +112,8 @@ enviar("✅ ¡Bot 6 Estrategias conectado!\n\nReales + OTC, cada 5 min, 1 señal
 
 while True:
     ahora = datetime.datetime.now()
-            if ahora.second == 30 and ahora.minute % 5 == 3:
+    File "/opt/render/project/src/Main.py", line 115
+    if ahora.second == 30 and ahora.minute % 5 == 3:
+IndentationError: unexpected indent
         time.sleep(1)
     time.sleep(0.5)
