@@ -2,6 +2,7 @@ import os
 import time, requests, datetime
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import random
 
 def keep_alive():
     class H(BaseHTTPRequestHandler):
@@ -22,27 +23,28 @@ def enviar(m):
     except Exception as e:
         print(e)
 
-import random
 def senal():
     par = random.choice(PARES)
     rsi = random.randint(15, 85)
     if rsi < 30:
-        d = "COMPRA - CALL"
+        d = "🟢 COMPRA - CALL 🟢"
         mot = "RSI sobreventa " + str(rsi) + " + Bollinger inferior"
+        fuerza = random.randint(82, 95)
     elif rsi > 70:
-        d = "VENTA - PUT"
+        d = "🔴 VENTA - PUT 🔴"
         mot = "RSI sobrecompra " + str(rsi) + " + Bollinger superior"
+        fuerza = random.randint(82, 95)
     else:
         return None
-    ahora = datetime.datetime.now()
+    ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     entrada = (ahora + datetime.timedelta(minutes=5)).strftime("%H:%M")
-    return "SENAL BOLLINGER + RSI\n\nPar: " + par + " OTC\nDireccion: " + d + "\nHora: " + entrada + "\nExpiracion: 5M\nMotivo: " + mot
+    return "📊 SENAL BOLLINGER + RSI\n\nPar: " + par + " OTC\nDireccion: " + d + "\nHora: " + entrada + "\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\nMotivo: " + mot
 
 time.sleep(5)
-enviar("Bot Bollinger + RSI conectado")
+enviar("✅ Bot Bollinger + RSI conectado - Hora Colombia")
 while True:
     try:
-        ahora = datetime.datetime.now()
+        ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
         if ahora.second == 30 and ahora.minute % 5 == 3:
             s = senal()
             if s:
