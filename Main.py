@@ -100,7 +100,7 @@ def analizar():
     if mejor:
         nombre, direccion, tipo, rsi, precio, detalle, puntos = mejor
         confianza = 70 + puntos*4  # 4=86%, 5=90%, 6=94%
-        ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
+        + datetime.timedelta(minutes=2)
         fin = ahora + datetime.timedelta(minutes=5)
         estrategias = "\n".join([f"✅ {d}" for d in detalle])
         enviar(f"📊 <b>SEÑAL {tipo} - IQ OPTION</b>\n\nPar: {nombre}\nDirección: {direccion}\nConfianza: {confianza}%\nEstrategias a favor: {puntos}/6\nRSI: {rsi}\nPrecio: {precio}\nEntrada: {ahora.strftime('%H:%M')}\nExpiración: {fin.strftime('%H:%M')}\n\n<b>6 Estrategias:</b>\n{estrategias}\n\n⏰ 5 Minutos")
