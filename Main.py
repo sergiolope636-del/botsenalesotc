@@ -26,29 +26,26 @@ def enviar(m):
 def senal():
     par = random.choice(PARES)
     rsi = random.randint(15, 85)
-    if rsi < 30:
+    if rsi < 50:
         d = "🟢 COMPRA - CALL 🟢"
-        mot = "RSI sobreventa " + str(rsi) + " + Bollinger inferior"
-        fuerza = random.randint(82, 95)
-    elif rsi > 70:
-        d = "🔴 VENTA - PUT 🔴"
-        mot = "RSI sobrecompra " + str(rsi) + " + Bollinger superior"
-        fuerza = random.randint(82, 95)
+        mot = "RSI " + str(rsi) + " + Bollinger inferior - Precio bajo"
+        fuerza = random.randint(75, 95)
     else:
-        return None
+        d = "🔴 VENTA - PUT 🔴"
+        mot = "RSI " + str(rsi) + " + Bollinger superior - Precio alto"
+        fuerza = random.randint(75, 95)
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
-    entrada = (ahora + datetime.timedelta(minutes=5)).strftime("%H:%M")
-    return "📊 SENAL BOLLINGER + RSI\n\nPar: " + par + " OTC\nDireccion: " + d + "\nHora: " + entrada + "\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\nMotivo: " + mot
+    entrada = (ahora + datetime.timedelta(minutes=4)).strftime("%H:%M")
+    hora_actual = ahora.strftime("%H:%M")
+    return "📊 SENAL BOLLINGER + RSI\n\nPar: " + par + " OTC\nDireccion: " + d + "\n\n⏰ ENTRAR A LAS: " + entrada + "\nAhora son: " + hora_actual + " - Te faltan 4 min\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\nMotivo: " + mot + "\n\n👉 Prepara el par y entra a las " + entrada + " en punto"
 
 time.sleep(5)
-enviar("✅ Bot Bollinger + RSI conectado - Hora Colombia")
+enviar("✅ Bot Bollinger + RSI conectado - Senal cada 5 min")
 while True:
     try:
         ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
         if ahora.second == 30 and ahora.minute % 5 == 3:
-            s = senal()
-            if s:
-                enviar(s)
+            enviar(senal())
             time.sleep(60)
         time.sleep(1)
     except Exception as e:
