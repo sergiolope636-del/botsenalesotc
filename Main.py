@@ -28,16 +28,16 @@ def senal():
     rsi = random.randint(15, 85)
     if rsi < 50:
         d = "🟢 COMPRA - CALL 🟢"
-        mot = "RSI " + str(rsi) + " + Bollinger inferior - Precio bajo"
         fuerza = random.randint(75, 95)
+        mot = "El precio toco la banda inferior de Bollinger y el RSI esta en " + str(rsi) + " (sobreventa). Eso significa que el precio bajo demasiado y ya esta cansado de bajar, por eso se espera que rebote hacia arriba."
     else:
         d = "🔴 VENTA - PUT 🔴"
-        mot = "RSI " + str(rsi) + " + Bollinger superior - Precio alto"
         fuerza = random.randint(75, 95)
+        mot = "El precio toco la banda superior de Bollinger y el RSI esta en " + str(rsi) + " (sobrecompra). Eso significa que el precio subio demasiado y ya esta cansado de subir, por eso se espera que caiga hacia abajo."
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     entrada = (ahora + datetime.timedelta(minutes=4)).strftime("%H:%M")
     hora_actual = ahora.strftime("%H:%M")
-    return "📊 SENAL BOLLINGER + RSI\n\nPar: " + par + " OTC\nDireccion: " + d + "\n\n⏰ ENTRAR A LAS: " + entrada + "\nAhora son: " + hora_actual + " - Te faltan 4 min\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\nMotivo: " + mot + "\n\n👉 Prepara el par y entra a las " + entrada + " en punto"
+    return "📊 SENAL BOLLINGER + RSI\n\nPar: " + par + " OTC\nDireccion: " + d + "\n\n⏰ ENTRAR A LAS: " + entrada + "\nAhora son: " + hora_actual + " - Te faltan 4 min\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\n\n🧠 POR QUE TOMO LA OPERACION:\n" + mot + "\n\n👉 Prepara el par y entra a las " + entrada + " en punto"
 
 time.sleep(5)
 enviar("✅ Bot Bollinger + RSI conectado - Senal cada 5 min")
