@@ -96,7 +96,6 @@ def senal():
         mot = f"Precio real en Binance: {precio}. RSI esta en {rsi} (alto) en velas de 1M. El precio subio y se espera caida rapida en 1 minuto. Banda superior: {mejor['banda_sup']}"
         fuerza = 85 if rsi > 65 else 75
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
-    # ENTRADA ALINEADA AL PROXIMO MINUTO EN PUNTO
     entrada_dt = ahora + datetime.timedelta(minutes=1)
     entrada_dt = entrada_dt.replace(second=0, microsecond=0)
     entrada = entrada_dt.strftime("%H:%M:%S")
@@ -104,14 +103,14 @@ def senal():
     return f"📊 SENAL REAL BINANCE PARA OTC - 1M\n\nPar: {par}\nTipo: {tipo}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nFuerza: {fuerza}%\nPrecio actual Binance: {precio}\nRSI real: {rsi}\n\n🧠 POR QUE TOMO LA OPERACION:\n{mot}\n\n👉 En Exnova entra en {donde} y busca {par_base} a las {entrada} en punto. Velas 1M y operacion 1M"
 
 time.sleep(5)
-enviar("✅ Bot REAL Binance para OTC - Velas 1M - OTC / Blitz - V6 1 MINUTO")
+enviar("✅ Bot REAL Binance para OTC - Velas 1M - Cada 5 Min - V7")
 print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
 while True:
     try:
-        print("Esperando 1 min...", flush=True)
-        time.sleep(60)
+        print("Esperando 5 min...", flush=True)
+        time.sleep(300)
         enviar(senal())
     except Exception as e:
         print(e, flush=True)
