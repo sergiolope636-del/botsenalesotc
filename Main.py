@@ -28,7 +28,7 @@ def enviar(m):
 def get_datos(simbolo):
     for base in ["https://api.binance.com", "https://api.binance.us", "https://api1.binance.com"]:
         try:
-            url = base + "/api/v3/klines?symbol=" + simbolo + "&interval=5m&limit=50"
+            url = base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=50"
             r = requests.get(url, timeout=8).json()
             if isinstance(r, list) and len(r) > 20:
                 return [float(x[4]) for x in r]
@@ -73,9 +73,8 @@ def senal():
         if d: mejores.append(d)
         time.sleep(0.2)
     if not mejores:
-        return "⚠️ No pude conectar a Binance ahora, reintentando en 5 min."
+        return "⚠️ No pude conectar a Binance ahora, reintentando."
     mejores.sort(key=lambda x: min(x["dist_inf"], x["dist_sup"]))
-    # ROTACION: si es el mismo par de la vez anterior, coge el segundo mejor
     if mejores[0]["par"] == ultimo_par["par"] and len(mejores) > 1:
         mejor = mejores[1]
     else:
@@ -88,29 +87,31 @@ def senal():
         tipo = "🔴 OTC - En Exnova buscalo como " + par_base + " OTC"; donde="OTC"
     else:
         tipo = "⚡ BLITZ - En Exnova buscalo como " + par_base + " Blitz"; donde="BLITZ"
-    # DIRECCION POR RSI: sobrevendido = COMPRA, sobrecomprado = VENTA
     if rsi < 50:
         direccion = "🟢 COMPRA - LONG 🟢"
-        mot = f"Precio real en Binance: {precio}. RSI esta en {rsi} (sobreventa / bajo) en velas de 5M. El precio bajo demasiado y se espera rebote hacia arriba. Banda inferior: {mejor['banda_inf']}"
+        mot = f"Precio real en Binance: {precio}. RSI esta en {rsi} (bajo) en velas de 1M. El precio bajo y se espera rebote rapido en 1 minuto. Banda inferior: {mejor['banda_inf']}"
         fuerza = 85 if rsi < 35 else 75
     else:
         direccion = "🔴 VENTA - SHORT 🔴"
-        mot = f"Precio real en Binance: {precio}. RSI esta en {rsi} (sobrecompra / alto) en velas de 5M. El precio subio demasiado y se espera caida hacia abajo. Banda superior: {mejor['banda_sup']}"
+        mot = f"Precio real en Binance: {precio}. RSI esta en {rsi} (alto) en velas de 1M. El precio subio y se espera caida rapida en 1 minuto. Banda superior: {mejor['banda_sup']}"
         fuerza = 85 if rsi > 65 else 75
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
-    entrada = (ahora + datetime.timedelta(minutes=4)).strftime("%H:%M")
-    hora_actual = ahora.strftime("%H:%M")
-    return f"📊 SENAL REAL BINANCE PARA OTC - 5M\n\nPar: {par}\nTipo: {tipo}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada}\nAhora son: {hora_actual} - Te faltan 4 min\nExpiracion: 5M\nFuerza: {fuerza}%\nPrecio actual Binance: {precio}\nRSI real: {rsi}\n\n🧠 POR QUE TOMO LA OPERACION:\n{mot}\n\n👉 En Exnova entra en {donde} y busca {par_base} a las {entrada} en punto. Velas 5M y operacion 5M"
+    # ENTRADA ALINEADA AL PROXIMO MINUTO EN PUNTO
+    entrada_dt = ahora + datetime.timedelta(minutes=1)
+    entrada_dt = entrada_dt.replace(second=0, microsecond=0)
+    entrada = entrada_dt.strftime("%H:%M:%S")
+    hora_actual = ahora.strftime("%H:%M:%S")
+    return f"📊 SENAL REAL BINANCE PARA OTC - 1M\n\nPar: {par}\nTipo: {tipo}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nFuerza: {fuerza}%\nPrecio actual Binance: {precio}\nRSI real: {rsi}\n\n🧠 POR QUE TOMO LA OPERACION:\n{mot}\n\n👉 En Exnova entra en {donde} y busca {par_base} a las {entrada} en punto. Velas 1M y operacion 1M"
 
 time.sleep(5)
-enviar("✅ Bot REAL Binance para OTC - Velas 5M - OTC / Blitz - V3 ROTACION + RSI")
+enviar("✅ Bot REAL Binance para OTC - Velas 1M - OTC / Blitz - V6 1 MINUTO")
 print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
 while True:
     try:
-        print("Esperando 5 min...", flush=True)
-        time.sleep(300)
+        print("Esperando 1 min...", flush=True)
+        time.sleep(60)
         enviar(senal())
     except Exception as e:
         print(e, flush=True)
