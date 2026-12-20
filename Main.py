@@ -15,6 +15,7 @@ Thread(target=keep_alive, daemon=True).start()
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
 PARES = ["FETUSDT", "HBARUSDT", "ONDOUSDT", "RENDERUSDT", "TAOUSDT", "BTCUSDT", "ETHUSDT", "DYDXUSDT"]
+ultimo_par = {"par": ""}
 
 def enviar(m):
     try:
@@ -72,9 +73,14 @@ def senal():
         if d: mejores.append(d)
         time.sleep(0.2)
     if not mejores:
-        return "⚠️ No pude conectar a Binance ahora, reintentando en 5 min. Precios en pausa."
+        return "⚠️ No pude conectar a Binance ahora, reintentando en 5 min."
     mejores.sort(key=lambda x: min(x["dist_inf"], x["dist_sup"]))
-    mejor = mejores[0]
+    # ROTACION: si es el mismo par de la vez anterior, coge el segundo mejor
+    if mejores[0]["par"] == ultimo_par["par"] and len(mejores) > 1:
+        mejor = mejores[1]
+    else:
+        mejor = mejores[0]
+    ultimo_par["par"] = mejor["par"]
     par_base = mejor["par"].replace("USDT","")
     par = par_base + "/USDT"
     rsi = mejor["rsi"]; precio = mejor["precio"]
@@ -82,13 +88,14 @@ def senal():
         tipo = "🔴 OTC - En Exnova buscalo como " + par_base + " OTC"; donde="OTC"
     else:
         tipo = "⚡ BLITZ - En Exnova buscalo como " + par_base + " Blitz"; donde="BLITZ"
-    if mejor["dist_inf"] < mejor["dist_sup"]:
+    # DIRECCION POR RSI: sobrevendido = COMPRA, sobrecomprado = VENTA
+    if rsi < 50:
         direccion = "🟢 COMPRA - LONG 🟢"
-        mot = f"Precio real en Binance: {precio}. Toco casi la banda inferior {mejor['banda_inf']} y el RSI esta en {rsi} (sobreventa) en velas de 5M. El precio bajo demasiado y se espera rebote hacia arriba."
+        mot = f"Precio real en Binance: {precio}. RSI esta en {rsi} (sobreventa / bajo) en velas de 5M. El precio bajo demasiado y se espera rebote hacia arriba. Banda inferior: {mejor['banda_inf']}"
         fuerza = 85 if rsi < 35 else 75
     else:
         direccion = "🔴 VENTA - SHORT 🔴"
-        mot = f"Precio real en Binance: {precio}. Toco casi la banda superior {mejor['banda_sup']} y el RSI esta en {rsi} (sobrecompra) en velas de 5M. El precio subio demasiado y se espera caida hacia abajo."
+        mot = f"Precio real en Binance: {precio}. RSI esta en {rsi} (sobrecompra / alto) en velas de 5M. El precio subio demasiado y se espera caida hacia abajo. Banda superior: {mejor['banda_sup']}"
         fuerza = 85 if rsi > 65 else 75
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     entrada = (ahora + datetime.timedelta(minutes=4)).strftime("%H:%M")
@@ -96,13 +103,13 @@ def senal():
     return f"📊 SENAL REAL BINANCE PARA OTC - 5M\n\nPar: {par}\nTipo: {tipo}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada}\nAhora son: {hora_actual} - Te faltan 4 min\nExpiracion: 5M\nFuerza: {fuerza}%\nPrecio actual Binance: {precio}\nRSI real: {rsi}\n\n🧠 POR QUE TOMO LA OPERACION:\n{mot}\n\n👉 En Exnova entra en {donde} y busca {par_base} a las {entrada} en punto. Velas 5M y operacion 5M"
 
 time.sleep(5)
-enviar("✅ Bot REAL Binance para OTC - Velas 5M - OTC / Blitz - V2 FIX")
-print("Bot iniciado, mandando primera senal en 10 seg", flush=True)
+enviar("✅ Bot REAL Binance para OTC - Velas 5M - OTC / Blitz - V3 ROTACION + RSI")
+print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
 while True:
     try:
-        print("Esperando 5 min para siguiente senal...", flush=True)
+        print("Esperando 5 min...", flush=True)
         time.sleep(300)
         enviar(senal())
     except Exception as e:
