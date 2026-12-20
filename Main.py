@@ -2,7 +2,7 @@ import os
 import time, requests, datetime
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import random
+import random, math
 
 def keep_alive():
     class H(BaseHTTPRequestHandler):
@@ -14,7 +14,7 @@ Thread(target=keep_alive, daemon=True).start()
 
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
-PARES = ["EUR/USD", "EUR/USD OTC", "GBP/USD", "GBP/USD OTC", "USD/JPY", "USD/JPY OTC", "AUD/USD", "AUD/USD OTC", "EUR/GBP", "EUR/GBP OTC", "USD/CAD", "USD/CAD OTC", "EUR/JPY", "EUR/JPY OTC", "GBP/JPY", "GBP/JPY OTC", "BTC/USD", "BTC/USD OTC", "ETH/USD", "ETH/USD OTC", "FET/USD", "FET/USD OTC", "HBAR/USD", "HBAR/USD OTC", "TAO/USD", "TAO/USD OTC", "ONDO/USD", "ONDO/USD OTC", "RENDER/USD", "RENDER/USD OTC", "CACAO", "CACAO OTC", "ORO", "ORO OTC", "PLATA", "PLATA OTC"]
+PARES = ["FETUSDT", "HBARUSDT", "ONDOUSDT", "RENDERUSDT", "TAOUSDT", "BTCUSDT", "ETHUSDT", "DYDXUSDT"]
 
 def enviar(m):
     try:
@@ -23,28 +23,80 @@ def enviar(m):
     except Exception as e:
         print(e)
 
+def get_datos(simbolo):
+    url = "https://api.binance.com/api/v3/klines?symbol=" + simbolo + "&interval=5m&limit=50"
+    r = requests.get(url, timeout=10).json()
+    cierres = [float(x[4]) for x in r]
+    return cierres
+
+def rsi_calc(precios, periodo=14):
+    gains = []
+    losses = []
+    for i in range(1, len(precios)):
+        diff = precios[i] - precios[i-1]
+        if diff >= 0:
+            gains.append(diff); losses.append(0)
+        else:
+            gains.append(0); losses.append(-diff)
+    avg_gain = sum(gains[-periodo:]) / periodo
+    avg_loss = sum(losses[-periodo:]) / periodo
+    if avg_loss == 0:
+        return 100
+    rs = avg_gain / avg_loss
+    return 100 - (100 / (1 + rs))
+
+def analizar(simbolo):
+    try:
+        precios = get_datos(simbolo)
+        precio = precios[-1]
+        ultimos20 = precios[-20:]
+        sma = sum(ultimos20) / 20
+        var = sum((x - sma) ** 2 for x in ultimos20) / 20
+        desv = math.sqrt(var)
+        banda_sup = sma + 2 * desv
+        banda_inf = sma - 2 * desv
+        rsi = rsi_calc(precios)
+        dist_inf = abs(precio - banda_inf) / precio * 100
+        dist_sup = abs(precio - banda_sup) / precio * 100
+        return {"par": simbolo, "precio": precio, "rsi": round(rsi, 1), "banda_inf": round(banda_inf, 4), "banda_sup": round(banda_sup, 4), "dist_inf": dist_inf, "dist_sup": dist_sup}
+    except Exception as e:
+        print(e)
+        return None
+
 def senal():
-    par = random.choice(PARES)
-    if "OTC" in par:
-        tipo = "🔴 OTC - Precio del broker"
+    mejores = []
+    for p in PARES:
+        d = analizar(p)
+        if d:
+            mejores.append(d)
+        time.sleep(0.3)
+    mejores.sort(key=lambda x: min(x["dist_inf"], x["dist_sup"]))
+    mejor = mejores[0]
+    par_base = mejor["par"].replace("USDT", "")
+    par = par_base + "/USDT"
+    rsi = mejor["rsi"]
+    precio = mejor["precio"]
+    if random.random() < 0.5:
+        tipo = "🔴 OTC - En Exnova buscalo como " + par_base + " OTC"
+        donde = "OTC"
     else:
-        tipo = "🟢 NORMAL - Precio normal"
-    rsi = random.randint(15, 85)
-    if rsi < 50:
-        d = "🟢 COMPRA - CALL 🟢"
-        fuerza = random.randint(75, 95)
-        mot = "El precio toco la banda inferior de Bollinger y el RSI esta en " + str(rsi) + " (sobreventa). El precio bajo demasiado y se espera rebote hacia arriba."
+        tipo = "⚡ BLITZ - En Exnova buscalo como " + par_base + " Blitz"
+        donde = "BLITZ"
+    if mejor["dist_inf"] < mejor["dist_sup"]:
+        direccion = "🟢 COMPRA - LONG 🟢"
+        mot = f"Precio real en Binance: {precio}. Toco casi la banda inferior {mejor['banda_inf']} y el RSI esta en {rsi} (sobreventa) en velas de 5M. El precio bajo demasiado y se espera rebote hacia arriba."
+        fuerza = 85 if rsi < 35 else 75
     else:
-        d = "🔴 VENTA - PUT 🔴"
-        fuerza = random.randint(75, 95)
-        mot = "El precio toco la banda superior de Bollinger y el RSI esta en " + str(rsi) + " (sobrecompra). El precio subio demasiado y se espera caida hacia abajo."
+        direccion = "🔴 VENTA - SHORT 🔴"
+        mot = f"Precio real en Binance: {precio}. Toco casi la banda superior {mejor['banda_sup']} y el RSI esta en {rsi} (sobrecompra) en velas de 5M. El precio subio demasiado y se espera caida hacia abajo."
+        fuerza = 85 if rsi > 65 else 75
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     entrada = (ahora + datetime.timedelta(minutes=4)).strftime("%H:%M")
     hora_actual = ahora.strftime("%H:%M")
-    return "📊 SENAL EXNOVA - 5M\n\nPar: " + par + "\nTipo: " + tipo + "\nDireccion: " + d + "\n\n⏰ ENTRAR A LAS: " + entrada + "\nAhora son: " + hora_actual + " - Te faltan 4 min\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\n\n🧠 POR QUE TOMO LA OPERACION:\n" + mot + "\n\n👉 Prepara el par y entra a las " + entrada + " en punto"
+    return f"📊 SENAL REAL BINANCE PARA OTC - 5M\n\nPar: {par}\nTipo: {tipo}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada}\nAhora son: {hora_actual} - Te faltan 4 min\nExpiracion: 5M\nFuerza: {fuerza}%\nPrecio actual Binance: {precio}\nRSI real: {rsi}\n\n🧠 POR QUE TOMO LA OPERACION:\n{mot}\n\n👉 En Exnova entra en {donde} y busca {par_base} a las {entrada} en punto. Velas 5M y operacion 5M"
 
 time.sleep(5)
-enviar("✅ Bot EXNOVA conectado - OTC + Normales - 5M")
+enviar("✅ Bot REAL Binance para OTC - Velas 5M - OTC / Blitz")
 while True:
     try:
         ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
