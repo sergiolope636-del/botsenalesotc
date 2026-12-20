@@ -98,12 +98,12 @@ def senal():
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     entrada_dt = ahora + datetime.timedelta(minutes=1)
     entrada_dt = entrada_dt.replace(second=0, microsecond=0)
-    entrada = entrada_dt.strftime("%H:%M:%S")
-    hora_actual = ahora.strftime("%H:%M:%S")
+    entrada = entrada_dt.strftime("%I:%M %p")
+    hora_actual = ahora.strftime("%I:%M:%S %p")
     return f"📊 SENAL REAL BINANCE PARA OTC - 1M\n\nPar: {par}\nTipo: {tipo}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nFuerza: {fuerza}%\nPrecio actual Binance: {precio}\nRSI real: {rsi}\n\n🧠 POR QUE TOMO LA OPERACION:\n{mot}\n\n👉 En Exnova entra en {donde} y busca {par_base} a las {entrada} en punto. Velas 1M y operacion 1M"
 
 time.sleep(5)
-enviar("✅ Bot REAL Binance para OTC - Velas 1M - Cada 5 Min - V7")
+enviar("✅ Bot REAL Binance para OTC - Velas 1M - Cada 5 Min - Hora 12H - V8")
 print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
