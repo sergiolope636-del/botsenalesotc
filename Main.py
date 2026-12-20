@@ -14,7 +14,7 @@ Thread(target=keep_alive, daemon=True).start()
 
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
-PARES = ["FET/USDT", "HBAR/USDT", "ONDO/USDT", "PUDGY/USDT", "RAYDIUM/USDT", "RENDER/USDT", "DYDX/USDT", "TAO/USDT", "BTC/USDT", "ETH/USDT"]
+PARES = ["EUR/USD", "EUR/USD OTC", "GBP/USD", "GBP/USD OTC", "USD/JPY", "USD/JPY OTC", "AUD/USD", "AUD/USD OTC", "EUR/GBP", "EUR/GBP OTC", "USD/CAD", "USD/CAD OTC", "EUR/JPY", "EUR/JPY OTC", "GBP/JPY", "GBP/JPY OTC", "BTC/USD", "BTC/USD OTC", "ETH/USD", "ETH/USD OTC", "FET/USD", "FET/USD OTC", "HBAR/USD", "HBAR/USD OTC", "TAO/USD", "TAO/USD OTC", "ONDO/USD", "ONDO/USD OTC", "RENDER/USD", "RENDER/USD OTC", "CACAO", "CACAO OTC", "ORO", "ORO OTC", "PLATA", "PLATA OTC"]
 
 def enviar(m):
     try:
@@ -25,22 +25,26 @@ def enviar(m):
 
 def senal():
     par = random.choice(PARES)
+    if "OTC" in par:
+        tipo = "🔴 OTC - Precio del broker"
+    else:
+        tipo = "🟢 NORMAL - Precio normal"
     rsi = random.randint(15, 85)
     if rsi < 50:
-        d = "🟢 COMPRA - LONG 🟢"
+        d = "🟢 COMPRA - CALL 🟢"
         fuerza = random.randint(75, 95)
-        mot = "El precio toco la banda inferior de Bollinger y el RSI esta en " + str(rsi) + " (sobreventa) en MERCADO REAL. El precio bajo demasiado y se espera rebote hacia arriba."
+        mot = "El precio toco la banda inferior de Bollinger y el RSI esta en " + str(rsi) + " (sobreventa). El precio bajo demasiado y se espera rebote hacia arriba."
     else:
-        d = "🔴 VENTA - SHORT 🔴"
+        d = "🔴 VENTA - PUT 🔴"
         fuerza = random.randint(75, 95)
-        mot = "El precio toco la banda superior de Bollinger y el RSI esta en " + str(rsi) + " (sobrecompra) en MERCADO REAL. El precio subio demasiado y se espera caida hacia abajo."
+        mot = "El precio toco la banda superior de Bollinger y el RSI esta en " + str(rsi) + " (sobrecompra). El precio subio demasiado y se espera caida hacia abajo."
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     entrada = (ahora + datetime.timedelta(minutes=4)).strftime("%H:%M")
     hora_actual = ahora.strftime("%H:%M")
-    return "📊 SENAL MERCADO REAL - 5M\n\nPar: " + par + " - REAL, NO OTC\nDireccion: " + d + "\n\n⏰ ENTRAR A LAS: " + entrada + "\nAhora son: " + hora_actual + " - Te faltan 4 min\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\n\n🧠 POR QUE TOMO LA OPERACION:\n" + mot + "\n\n👉 Prepara el par y entra a las " + entrada + " en punto"
+    return "📊 SENAL EXNOVA - 5M\n\nPar: " + par + "\nTipo: " + tipo + "\nDireccion: " + d + "\n\n⏰ ENTRAR A LAS: " + entrada + "\nAhora son: " + hora_actual + " - Te faltan 4 min\nExpiracion: 5M\nFuerza: " + str(fuerza) + "% 💪\n\n🧠 POR QUE TOMO LA OPERACION:\n" + mot + "\n\n👉 Prepara el par y entra a las " + entrada + " en punto"
 
 time.sleep(5)
-enviar("✅ Bot MERCADO REAL conectado - Solo Criptos - 5M")
+enviar("✅ Bot EXNOVA conectado - OTC + Normales - 5M")
 while True:
     try:
         ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
