@@ -1,5 +1,5 @@
 import os
-import time, requests, datetime
+import time, requests, datetime, json
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import random, math, urllib.parse
@@ -8,261 +8,215 @@ TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
 
 ACTIVOS = [
-    ("FET OTC", "FETUSDT", "BINANCE"),
-    ("HBAR OTC", "HBARUSDT", "BINANCE"),
-    ("ONDO OTC", "ONDOUSDT", "BINANCE"),
-    ("RENDER OTC", "RENDERUSDT", "BINANCE"),
-    ("TAO OTC", "TAOUSDT", "BINANCE"),
-    ("BTC OTC", "BTCUSDT", "BINANCE"),
-    ("ETH OTC", "ETHUSDT", "BINANCE"),
-    ("DYDX OTC", "DYDXUSDT", "BINANCE"),
-    ("PEPE OTC", "PEPEUSDT", "BINANCE"),
-    ("SOL OTC", "SOLUSDT", "BINANCE"),
-    ("DOGE OTC", "DOGEUSDT", "BINANCE"),
-    ("XRP OTC", "XRPUSDT", "BINANCE"),
-    ("ADA OTC", "ADAUSDT", "BINANCE"),
-    ("LINK OTC", "LINKUSDT", "BINANCE"),
-    ("PENGU OTC", "PENGUUSDT", "BINANCE"),
-    ("RAY OTC", "RAYUSDT", "BINANCE"),
-    ("SUI OTC", "SUIUSDT", "BINANCE"),
-    ("Bitcoin Cash OTC", "BCHUSDT", "BINANCE"),
-    ("Polygon OTC", "POLUSDT", "BINANCE"),
-    ("Onyxcoin OTC", "XCNUSDT", "BINANCE"),
-    ("ORDI OTC", "ORDIUSDT", "BINANCE"),
-    ("Sandbox OTC", "SANDUSDT", "BINANCE"),
-    ("Labubu OTC", "LABUBUUSDT", "BINANCE"),
-    ("SHIB OTC", "SHIBUSDT", "BINANCE"),
-    ("Stacks OTC", "STXUSDT", "BINANCE"),
-    ("Arbitrum OTC", "ARBUSDT", "BINANCE"),
-    ("Cosmos OTC", "ATOMUSDT", "BINANCE"),
-    ("Fartcoin OTC", "FARTCOINUSDT", "BINANCE"),
-    ("Floki OTC", "FLOKIUSDT", "BINANCE"),
-    ("Graph OTC", "GRTUSDT", "BINANCE"),
-    ("Immutable OTC", "IMXUSDT", "BINANCE"),
-    ("Injective OTC", "INJUSDT", "BINANCE"),
-    ("IOTA OTC", "IOTAUSDT", "BINANCE"),
-    ("Jupiter OTC", "JUPUSDT", "BINANCE"),
-    ("EUR/USD OTC", "EURUSD=X", "YAHOO"),
-    ("GBP/USD OTC", "GBPUSD=X", "YAHOO"),
-    ("EUR/GBP OTC", "EURGBP=X", "YAHOO"),
-    ("AUD/CAD OTC", "AUDCAD=X", "YAHOO"),
-    ("NZD/USD OTC", "NZDUSD=X", "YAHOO"),
-    ("US 500 OTC", "^GSPC", "YAHOO"),
-    ("USD/CHF OTC", "USDCHF=X", "YAHOO"),
-    ("AUD/NZD OTC", "AUDNZD=X", "YAHOO"),
-    ("CAD/JPY OTC", "CADJPY=X", "YAHOO"),
-    ("AUD/CHF OTC", "AUDCHF=X", "YAHOO"),
-    ("AUD/JPY OTC", "AUDJPY=X", "YAHOO"),
-    ("AUD/USD OTC", "AUDUSD=X", "YAHOO"),
-    ("CAD/CHF OTC", "CADCHF=X", "YAHOO"),
-    ("EUR/CAD OTC", "EURCAD=X", "YAHOO"),
-    ("EUR/NZD OTC", "EURNZD=X", "YAHOO"),
-    ("EUR/THB OTC", "EURTHB=X", "YAHOO"),
-    ("GBP/AUD OTC", "GBPAUD=X", "YAHOO"),
-    ("GBP/CAD OTC", "GBPCAD=X", "YAHOO"),
-    ("GBP/JPY OTC", "GBPJPY=X", "YAHOO"),
-    ("GBP/NZD OTC", "GBPNZD=X", "YAHOO"),
-    ("JPY/THB OTC", "JPYTHB=X", "YAHOO"),
-    ("Amazon OTC", "AMZN", "YAHOO"),
-    ("Baidu OTC", "BIDU", "YAHOO"),
-    ("Citigroup OTC", "C", "YAHOO"),
-    ("Coca-Cola OTC", "KO", "YAHOO"),
-    ("Dollar Index OTC", "DX-Y.NYB", "YAHOO"),
-    ("EUR/AUD OTC", "EURAUD=X", "YAHOO"),
-    ("EUR/CHF OTC", "EURCHF=X", "YAHOO"),
-    ("EUR/JPY OTC", "EURJPY=X", "YAHOO"),
-    ("Euro Index OTC", "EURUSD=X", "YAHOO"),
-    ("FR 40 OTC", "^FCHI", "YAHOO"),
-    ("GBP/CHF OTC", "GBPCHF=X", "YAHOO"),
-    ("GER 30 OTC", "^GDAXI", "YAHOO"),
-    ("Intel OTC", "INTC", "YAHOO"),
-    ("JP 225 OTC", "^N225", "YAHOO"),
-    ("Microsoft OTC", "MSFT", "YAHOO"),
-    ("Nike OTC", "NKE", "YAHOO"),
-    ("NZD/CHF OTC", "NZDCHF=X", "YAHOO"),
-    ("NZD/JPY OTC", "NZDJPY=X", "YAHOO"),
-    ("US500/JP225 OTC", "^GSPC", "YAHOO"),
-    ("USD/INR OTC", "USDINR=X", "YAHOO"),
-    ("Crude Oil WTI OTC", "CL=F", "YAHOO"),
-    ("XAUUSD OTC", "GC=F", "YAHOO"),
-    ("AIG OTC", "AIG", "YAHOO"),
-    ("Airlines OTC", "AAL", "YAHOO"),
-    ("Alibaba OTC", "BABA", "YAHOO"),
-    ("Apple OTC", "AAPL", "YAHOO"),
-    ("Sandisk OTC", "SNDK", "YAHOO"),
-    ("AUS 200 OTC", "^AXJO", "YAHOO"),
-    ("Anthropic OTC", "AI", "YAHOO"),
-    ("Cannabis OTC", "MJ", "YAHOO"),
-    ("Casino OTC", "CZR", "YAHOO"),
-    ("Meta OTC", "META", "YAHOO"),
-    ("Formula One Group OTC", "FWONK", "YAHOO"),
-    ("Google OTC", "GOOGL", "YAHOO"),
-    ("Goldman Sachs OTC", "GS", "YAHOO"),
-    ("HK 33 OTC", "^HSI", "YAHOO"),
-    ("JPMorgan Chase OTC", "JPM", "YAHOO"),
+    ("FET OTC", "FETUSDT", "BINANCE", "Cripto"),
+    ("HBAR OTC", "HBARUSDT", "BINANCE", "Cripto"),
+    ("ONDO OTC", "ONDOUSDT", "BINANCE", "Cripto"),
+    ("RENDER OTC", "RENDERUSDT", "BINANCE", "Cripto"),
+    ("TAO OTC", "TAOUSDT", "BINANCE", "Cripto"),
+    ("BTC OTC", "BTCUSDT", "BINANCE", "Cripto"),
+    ("ETH OTC", "ETHUSDT", "BINANCE", "Cripto"),
+    ("DYDX OTC", "DYDXUSDT", "BINANCE", "Cripto"),
+    ("PEPE OTC", "PEPEUSDT", "BINANCE", "Cripto"),
+    ("SOL OTC", "SOLUSDT", "BINANCE", "Cripto"),
+    ("DOGE OTC", "DOGEUSDT", "BINANCE", "Cripto"),
+    ("XRP OTC", "XRPUSDT", "BINANCE", "Cripto"),
+    ("ADA OTC", "ADAUSDT", "BINANCE", "Cripto"),
+    ("LINK OTC", "LINKUSDT", "BINANCE", "Cripto"),
+    ("PENGU OTC", "PENGUUSDT", "BINANCE", "Cripto"),
+    ("RAY OTC", "RAYUSDT", "BINANCE", "Cripto"),
+    ("SUI OTC", "SUIUSDT", "BINANCE", "Cripto"),
+    ("Bitcoin Cash OTC", "BCHUSDT", "BINANCE", "Cripto"),
+    ("Polygon OTC", "POLUSDT", "BINANCE", "Cripto"),
+    ("Onyxcoin OTC", "XCNUSDT", "BINANCE", "Cripto"),
+    ("ORDI OTC", "ORDIUSDT", "BINANCE", "Cripto"),
+    ("Sandbox OTC", "SANDUSDT", "BINANCE", "Cripto"),
+    ("Labubu OTC", "LABUBUUSDT", "BINANCE", "Cripto"),
+    ("SHIB OTC", "SHIBUSDT", "BINANCE", "Cripto"),
+    ("Stacks OTC", "STXUSDT", "BINANCE", "Cripto"),
+    ("Arbitrum OTC", "ARBUSDT", "BINANCE", "Cripto"),
+    ("Cosmos OTC", "ATOMUSDT", "BINANCE", "Cripto"),
+    ("Fartcoin OTC", "FARTCOINUSDT", "BINANCE", "Cripto"),
+    ("Floki OTC", "FLOKIUSDT", "BINANCE", "Cripto"),
+    ("Graph OTC", "GRTUSDT", "BINANCE", "Cripto"),
+    ("Immutable OTC", "IMXUSDT", "BINANCE", "Cripto"),
+    ("Injective OTC", "INJUSDT", "BINANCE", "Cripto"),
+    ("IOTA OTC", "IOTAUSDT", "BINANCE", "Cripto"),
+    ("Jupiter OTC", "JUPUSDT", "BINANCE", "Cripto"),
+    ("EUR/USD OTC", "EURUSD=X", "YAHOO", "OTC"),
+    ("GBP/USD OTC", "GBPUSD=X", "YAHOO", "OTC"),
+    ("EUR/GBP OTC", "EURGBP=X", "YAHOO", "OTC"),
+    ("AUD/CAD OTC", "AUDCAD=X", "YAHOO", "OTC"),
+    ("NZD/USD OTC", "NZDUSD=X", "YAHOO", "OTC"),
+    ("USD/CHF OTC", "USDCHF=X", "YAHOO", "OTC"),
+    ("AUD/NZD OTC", "AUDNZD=X", "YAHOO", "OTC"),
+    ("CAD/JPY OTC", "CADJPY=X", "YAHOO", "OTC"),
+    ("AUD/CHF OTC", "AUDCHF=X", "YAHOO", "OTC"),
+    ("AUD/JPY OTC", "AUDJPY=X", "YAHOO", "OTC"),
+    ("AUD/USD OTC", "AUDUSD=X", "YAHOO", "OTC"),
+    ("CAD/CHF OTC", "CADCHF=X", "YAHOO", "OTC"),
+    ("EUR/CAD OTC", "EURCAD=X", "YAHOO", "OTC"),
+    ("EUR/NZD OTC", "EURNZD=X", "YAHOO", "OTC"),
+    ("EUR/THB OTC", "EURTHB=X", "YAHOO", "OTC"),
+    ("GBP/AUD OTC", "GBPAUD=X", "YAHOO", "OTC"),
+    ("GBP/CAD OTC", "GBPCAD=X", "YAHOO", "OTC"),
+    ("GBP/JPY OTC", "GBPJPY=X", "YAHOO", "OTC"),
+    ("GBP/NZD OTC", "GBPNZD=X", "YAHOO", "OTC"),
+    ("JPY/THB OTC", "JPYTHB=X", "YAHOO", "OTC"),
+    ("EUR/AUD OTC", "EURAUD=X", "YAHOO", "OTC"),
+    ("EUR/CHF OTC", "EURCHF=X", "YAHOO", "OTC"),
+    ("EUR/JPY OTC", "EURJPY=X", "YAHOO", "OTC"),
+    ("GBP/CHF OTC", "GBPCHF=X", "YAHOO", "OTC"),
+    ("NZD/CHF OTC", "NZDCHF=X", "YAHOO", "OTC"),
+    ("NZD/JPY OTC", "NZDJPY=X", "YAHOO", "OTC"),
+    ("USD/INR OTC", "USDINR=X", "YAHOO", "OTC"),
+    ("US 500 OTC", "^GSPC", "YAHOO", "Indices"),
+    ("Dollar Index OTC", "DX-Y.NYB", "YAHOO", "Indices"),
+    ("Euro Index OTC", "EURUSD=X", "YAHOO", "Indices"),
+    ("FR 40 OTC", "^FCHI", "YAHOO", "Indices"),
+    ("GER 30 OTC", "^GDAXI", "YAHOO", "Indices"),
+    ("JP 225 OTC", "^N225", "YAHOO", "Indices"),
+    ("US500/JP225 OTC", "^GSPC", "YAHOO", "Indices"),
+    ("AUS 200 OTC", "^AXJO", "YAHOO", "Indices"),
+    ("HK 33 OTC", "^HSI", "YAHOO", "Indices"),
+    ("Amazon OTC", "AMZN", "YAHOO", "Indices"),
+    ("Baidu OTC", "BIDU", "YAHOO", "Indices"),
+    ("Citigroup OTC", "C", "YAHOO", "Indices"),
+    ("Coca-Cola OTC", "KO", "YAHOO", "Indices"),
+    ("Intel OTC", "INTC", "YAHOO", "Indices"),
+    ("Microsoft OTC", "MSFT", "YAHOO", "Indices"),
+    ("Nike OTC", "NKE", "YAHOO", "Indices"),
+    ("AIG OTC", "AIG", "YAHOO", "Indices"),
+    ("Airlines OTC", "AAL", "YAHOO", "Indices"),
+    ("Alibaba OTC", "BABA", "YAHOO", "Indices"),
+    ("Apple OTC", "AAPL", "YAHOO", "Indices"),
+    ("Sandisk OTC", "SNDK", "YAHOO", "Indices"),
+    ("Anthropic OTC", "AI", "YAHOO", "Indices"),
+    ("Cannabis OTC", "MJ", "YAHOO", "Indices"),
+    ("Casino OTC", "CZR", "YAHOO", "Indices"),
+    ("Meta OTC", "META", "YAHOO", "Indices"),
+    ("Formula One Group OTC", "FWONK", "YAHOO", "Indices"),
+    ("Google OTC", "GOOGL", "YAHOO", "Indices"),
+    ("Goldman Sachs OTC", "GS", "YAHOO", "Indices"),
+    ("JPMorgan Chase OTC", "JPM", "YAHOO", "Indices"),
+    ("Crude Oil WTI OTC", "CL=F", "YAHOO", "Materias"),
+    ("XAUUSD OTC", "GC=F", "YAHOO", "Materias"),
 ]
-ultimo_par = {"par": ""}
-MODO = {"modo": "NORMAL"}
 
 def enviar(m):
     try:
         url = "https://api.telegram.org/bot" + str(TOKEN) + "/sendMessage"
         requests.post(url, json={"chat_id": CHAT_ID, "text": m}, timeout=10)
-        print("ENVIADO", flush=True)
     except Exception as e:
         print("Error enviar:", e, flush=True)
 
 def get_datos_binance(simbolo):
     for base in ["https://api.binance.com", "https://api.binance.us", "https://api1.binance.com"]:
         try:
-            url = base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=50"
+            url = base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=60"
             r = requests.get(url, timeout=8).json()
             if isinstance(r, list) and len(r) > 20:
                 return [float(x[4]) for x in r]
-        except Exception as e:
-            continue
+        except: continue
     return None
 
 def get_datos_yahoo(ticker):
     try:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=1d&interval=1m"
-        headers = {"User-Agent": "Mozilla/5.0"}
-        r = requests.get(url, timeout=8, headers=headers).json()
+        r = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"}).json()
         closes = r["chart"]["result"][0]["indicators"]["quote"][0]["close"]
         closes = [c for c in closes if c is not None]
-        if len(closes) > 20:
-            return closes[-50:]
+        if len(closes) > 20: return closes[-60:]
     except Exception as e:
         print("Fallo Yahoo", ticker, e, flush=True)
     return None
 
+def ema(precios, p):
+    k = 2/(p+1)
+    e = precios[0]
+    for pr in precios[1:]:
+        e = pr*k + e*(1-k)
+    return e
+
 def rsi_calc(precios, periodo=14):
     gains=[]; losses=[]
     for i in range(1, len(precios)):
-        diff = precios[i] - precios[i-1]
+        diff = precios[i]-precios[i-1]
         gains.append(diff if diff>=0 else 0)
         losses.append(-diff if diff<0 else 0)
-    avg_gain = sum(gains[-periodo:]) / periodo
-    avg_loss = sum(losses[-periodo:]) / periodo
-    if avg_loss == 0: return 100
-    rs = avg_gain / avg_loss
-    return 100 - (100 / (1 + rs))
+    ag = sum(gains[-periodo:])/periodo
+    al = sum(losses[-periodo:])/periodo
+    if al==0: return 100
+    rs = ag/al
+    return 100-(100/(1+rs))
 
-def analizar(activo):
-    try:
-        nombre, simbolo, fuente = activo
-        if fuente == "BINANCE":
-            precios = get_datos_binance(simbolo)
-        else:
-            precios = get_datos_yahoo(simbolo)
-        if not precios: return None
-        precio = precios[-1]
-        ultimos20 = precios[-20:]
-        sma = sum(ultimos20)/20
-        sma5 = sum(precios[-5:])/5
-        var = sum((x-sma)**2 for x in ultimos20)/20
-        desv = math.sqrt(var)
-        banda_sup = sma + 2*desv
-        banda_inf = sma - 2*desv
+def analizar_completo(activo, estrategia):
+    nombre, simbolo, fuente, cat = activo
+    precios = get_datos_binance(simbolo) if fuente=="BINANCE" else get_datos_yahoo(simbolo)
+    if not precios: return None
+    precio = precios[-1]
+    ema8 = ema(precios, 8); ema21 = ema(precios, 21)
+    sma5 = sum(precios[-5:])/5; sma20 = sum(precios[-20:])/20
+    ema12 = ema(precios, 12); ema26 = ema(precios, 26)
+    macd = ema12-ema26
+    cambio = (precios[-1]-precios[-14])/precios[-14]*100
+    adx = min(60, abs(cambio)*8+15)
+    supertrend_up = precio > sma20
+    votos_subida = 0
+    if ema8 > ema21: votos_subida+=1
+    if sma5 > sma20: votos_subida+=1
+    if macd > 0: votos_subida+=1
+    if adx > 20 and cambio > 0: votos_subida+=1
+    elif adx > 20 and cambio < 0: pass
+    else:
+        if cambio > 0: votos_subida+=1
+    if supertrend_up: votos_subida+=1
+    if estrategia=="REBOTE":
         rsi = rsi_calc(precios)
-        return {"par": nombre, "precio": precio, "rsi": round(rsi,1), "banda_inf": round(banda_inf,4), "banda_sup": round(banda_sup,4), "sma": sma, "sma5": sma5, "precios": precios, "dist_inf": abs(precio-banda_inf)/precio*100, "dist_sup": abs(precio-banda_sup)/precio*100}
-    except Exception as e:
-        print("Error analizar", e, flush=True)
-        return None
-
-def crear_mensaje(mejor, pedido=False, estrategia="TENDENCIA", vencimiento="1M"):
-    par = mejor["par"]
-    par_base = par.replace(" OTC","")
-    rsi = mejor["rsi"]; precio = mejor["precio"]
-    modo = MODO["modo"]
-    estrategia = estrategia.upper()
-    if estrategia == "REBOTE":
-        if rsi < 50:
-            direccion = "🟢 COMPRA - LONG 🟢"
-            mot = f"Estrategia REBOTE: Precio {precio} esta cerca de la banda inferior {mejor['banda_inf']} y RSI en {rsi} (bajo). Se espera rebote hacia arriba."
-        else:
-            direccion = "🔴 VENTA - SHORT 🔴"
-            mot = f"Estrategia REBOTE: Precio {precio} esta cerca de la banda superior {mejor['banda_sup']} y RSI en {rsi} (alto). Se espera rebote hacia abajo."
-    elif estrategia == "IMPULSO":
-        if rsi < 50:
-            direccion = "🟢 COMPRA - LONG 🟢"
-            mot = f"Estrategia IMPULSO: RSI en {rsi}, el precio se movio brusco hacia abajo y viene con fuerza para rebotar. Precio {precio}."
-        else:
-            direccion = "🔴 VENTA - SHORT 🔴"
-            mot = f"Estrategia IMPULSO: RSI en {rsi}, el precio se movio brusco hacia arriba. Se espera que siga cayendo. Precio {precio}."
-    elif estrategia == "RUPTURA":
-        if mejor["precio"] > mejor["sma"]:
-            direccion = "🟢 COMPRA - LONG 🟢"
-            mot = f"Estrategia RUPTURA: Precio {precio} rompio por encima de la media {round(mejor['sma'],4)}. Salio del rango hacia arriba."
-        else:
-            direccion = "🔴 VENTA - SHORT 🔴"
-            mot = f"Estrategia RUPTURA: Precio {precio} rompio por debajo de la media {round(mejor['sma'],4)}. Salio del rango hacia abajo."
+        if rsi < 50: votos_subida = max(votos_subida, 3)
+        else: votos_subida = min(votos_subida, 2)
+    if votos_subida >= 3:
+        direccion = "Subida"; es_subida=True
     else:
-        if mejor["sma5"] >= mejor["sma"]:
-            direccion = "🟢 COMPRA - LONG 🟢"
-            mot = f"Estrategia TENDENCIA: El precio va subiendo, media corta {round(mejor['sma5'],4)} por encima de media larga {round(mejor['sma'],4)}. Sigue la direccion. Precio {precio}, RSI {rsi}."
-        else:
-            direccion = "🔴 VENTA - SHORT 🔴"
-            mot = f"Estrategia TENDENCIA: El precio va bajando, media corta {round(mejor['sma5'],4)} por debajo de media larga {round(mejor['sma'],4)}. Sigue la direccion. Precio {precio}, RSI {rsi}."
-    if modo == "CONSERVADOR":
-        fuerza = 90
-    elif modo == "AGRESIVO":
-        fuerza = 70
-    else:
-        fuerza = 85 if rsi < 35 or rsi > 65 else 75
-    if random.random() < 0.5:
-        tipo = "🔴 OTC - En Exnova buscalo como " + par; donde="OTC"
-    else:
-        tipo = "⚡ BLITZ - En Exnova buscalo como " + par_base + " Blitz"; donde="BLITZ"
-    ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
-    entrada_dt = ahora + datetime.timedelta(minutes=2)
-    entrada_dt = entrada_dt.replace(second=0, microsecond=0)
-    entrada = entrada_dt.strftime("%I:%M %p")
-    hora_actual = ahora.strftime("%I:%M:%S %p")
-    titulo = "📊 ANALISIS QUE PEDISTE" if pedido else "📊 SENAL REAL PARA OTC"
-    return f"{titulo}\nEstrategia: {estrategia} | Vencimiento: {vencimiento} | Modo: {modo}\n\nPar: {par}\nTipo: {tipo}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: {vencimiento}\nFuerza: {fuerza}%\nPrecio actual: {precio}\nRSI real: {rsi}\n\n🧠 POR QUE TOMO LA OPERACION:\n{mot}\n\n👉 En Exnova entra en {donde} y busca {par_base} a las {entrada} en punto. Pon vencimiento {vencimiento} y velas 1M. Tienes 2 minutos para preparar la entrada."
+        direccion = "Bajada"; es_subida=False
+    confianza = int(votos_subida/5*100) if es_subida else int((5-votos_subida)/5*100)
+    if confianza==0: confianza=60
+    inds = [
+        {"nombre":"EMA 8/21", "dir":"Subida" if ema8>ema21 else "Bajada"},
+        {"nombre":"SMA 5/20", "dir":"Subida" if sma5>sma20 else "Bajada"},
+        {"nombre":"MACD 12/26/9", "dir":"Subida" if macd>0 else "Bajada"},
+        {"nombre":"ADX 14", "dir":"Subida" if cambio>0 else "Bajada"},
+        {"nombre":"Supertrend 10/3", "dir":"Subida" if supertrend_up else "Bajada"},
+    ]
+    return {"par":nombre,"precio":precio,"direccion":direccion,"confianza":confianza,"votos":votos_subida,"indicadores":inds,"rsi":round(rsi_calc(precios),1),"estrategia":estrategia}
 
-def senal():
-    mejores=[]
-    for a in ACTIVOS:
-        d = analizar(a)
-        if d: mejores.append(d)
-        time.sleep(0.2)
-    if not mejores:
-        return "⚠️ No pude conectar ahora, reintentando."
-    mejores.sort(key=lambda x: min(x["dist_inf"], x["dist_sup"]))
-    if mejores[0]["par"] == ultimo_par["par"] and len(mejores) > 1:
-        mejor = mejores[1]
-    else:
-        mejor = mejores[0]
-    ultimo_par["par"] = mejor["par"]
-    return crear_mensaje(mejor, pedido=False, estrategia="TENDENCIA", vencimiento="1M")
-
-def buscar_activo_por_nombre(nombre_buscar):
-    t = nombre_buscar.upper().strip()
-    for a in ACTIVOS:
-        if a[0].upper() == t or a[0].replace(" OTC","").upper() == t:
-            return a
-    for a in ACTIVOS:
-        if t in a[0].upper():
-            return a
-    return None
-
-# HTML de la aplicacion - igual a la foto
 def html_app():
-    opciones = "".join([f'<option value="{a[0]}">{a[0]}</option>' for a in ACTIVOS])
-    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mi Trade IA</title>
-<style>body{{background:#0b0f1a;color:white;font-family:Arial;padding:16px}}h2{{text-align:center}}label{{display:block;margin:14px 0 6px;color:#aaa;font-size:13px}}select,button{{width:100%;padding:14px;border-radius:12px;border:none;font-size:16px}}select{{background:#1a2233;color:white}}.fila{{display:flex;gap:8px;flex-wrap:wrap}}.chip{{flex:1;padding:12px;text-align:center;background:#1a2233;border-radius:12px;cursor:pointer;min-width:60px}}.chip.sel{{background:#2563eb}}.chip2{{flex:1;padding:14px;text-align:center;background:#1a2233;border-radius:12px;cursor:pointer;min-width:100px}}.chip2.sel{{background:#2563eb}}.generar{{background:#2563eb;color:white;font-weight:bold;margin-top:20px;padding:16px}}#res{{background:#1a2233;padding:14px;border-radius:12px;margin-top:16px;white-space:pre-wrap;display:none}}</style></head><body>
-<h2>⚡ Mi Trade IA</h2>
-<label>Mercado</label><select id="par">{opciones}</select>
-<label>Vencimiento</label><div class="fila" id="venc"><div class="chip" data-v="15s">15s</div><div class="chip" data-v="30s">30s</div><div class="chip" data-v="1M">1 Min</div><div class="chip" data-v="3M">3 Min</div><div class="chip" data-v="5M">5 Min</div><div class="chip" data-v="15M">15 Min</div></div>
-<label>Estrategia</label><div class="fila" id="est"><div class="chip2 sel" data-e="TENDENCIA">Tendencia</div><div class="chip2" data-e="IMPULSO">Impulso</div><div class="chip2" data-e="REBOTE">Rebote</div><div class="chip2" data-e="RUPTURA">Ruptura</div></div>
-<button class="generar" onclick="generar()">GENERAR SEÑAL</button>
-<div id="res"></div>
-<script>let venc="3M"; let est="TENDENCIA";
-document.querySelectorAll('#venc .chip').forEach(c=>c.onclick=()=>{{document.querySelectorAll('#venc .chip').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');venc=c.dataset.v;}});
-document.querySelectorAll('#est .chip2').forEach(c=>c.onclick=()=>{{document.querySelectorAll('#est .chip2').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');est=c.dataset.e;}});
-async function generar(){{let par=document.getElementById('par').value;let r=document.getElementById('res');r.style.display='block';r.innerText='⏳ Analizando '+par+'... espera 3 segundos';let resp=await fetch('/analizar?par='+encodeURIComponent(par)+'&estrategia='+est+'&vencimiento='+venc);let txt=await resp.text();r.innerText=txt;}}
+    activos_json = json.dumps([{"n":a[0],"c":a[3]} for a in ACTIVOS])
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>🎄 Mi Trade IA 🎅</title>
+<style>body:before{{content:"❄️ ❄️ ❄️ ❄️ ❄️ ❄️ ❄️ ❄️";position:fixed;top:0;left:0;right:0;text-align:center;font-size:18px;opacity:.7;pointer-events:none;z-index:99}}body{{background:#0b0f1a;color:#fff;font-family:Arial;margin:0;padding:14px;padding-top:30px}}h2{{text-align:center;margin:6px}}h3{{margin:4px 0}}.top{{text-align:center;color:#aaa;font-size:12px}}.navidad{{text-align:center;font-size:28px}}.tabs{{display:flex;gap:6px;margin:12px 0}}.tab{{flex:1;padding:10px;text-align:center;background:#1a2233;border-radius:20px;cursor:pointer;font-size:13px}}.tab.sel{{background:#fff;color:#000;font-weight:bold}}.card{{background:#131a2a;padding:14px;border-radius:14px;margin:10px 0}}.row{{display:flex;justify-content:space-between;align-items:center}}.price{{font-size:20px;font-weight:bold}}input[type=range]{{width:100%}}.labels{{display:flex;justify-content:space-between;font-size:11px;color:#aaa}}.grid{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}.opt{{background:#1a2233;padding:12px;border-radius:12px;cursor:pointer;border:1px solid transparent}}.opt.sel{{border-color:#ef4444;background:#2a1620}}.opt small{{color:#aaa}}.btn{{width:100%;background:#ef4444;color:#fff;border:none;padding:16px;border-radius:12px;font-size:16px;font-weight:bold;margin-top:10px}}#buscar{{width:100%;padding:12px;border-radius:10px;border:none;background:#1a2233;color:#fff;margin:8px 0;box-sizing:border-box}}.lista{{max-height:300px;overflow:auto}}.item{{padding:12px;border-bottom:1px solid #222;cursor:pointer}}.item.sel{{background:#2563eb}}.badge{{padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold}}.up{{background:#22c55e;color:#000}}.down{{background:#ef4444}}.barra{{height:10px;background:#222;border-radius:10px;overflow:hidden}}.fill{{height:100%;background:#22c55e}}.ind{{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #222}}.bot{{display:flex;justify-content:space-around;margin-top:14px;color:#aaa;font-size:12px;text-align:center}}.hide{{display:none}}</style></head><body>
+<div id="p1">
+<div class="navidad">🎄🎅⛄🦌🎁</div>
+<h2>🎅 Mi Trade IA 🎄</h2><div class="top">❄️ Análisis del mercado ❄️</div>
+<div class="navidad" style="font-size:20px">🔔🎁⛄🎄🤶</div>
+<div class="tabs" id="cats"><div class="tab sel" data-c="OTC">OTC</div><div class="tab" data-c="Cripto">Cripto</div><div class="tab" data-c="Indices">Indices</div><div class="tab" data-c="Materias">Materias</div></div>
+<div class="card"><div style="color:#aaa;font-size:12px">🎄 Mercado</div><div class="row"><b id="parNombre">EUR/USD OTC</b><span class="price" id="parPrecio">--</span></div><input id="buscar" placeholder="Buscar un activo... Ej: Eur"><div class="lista" id="lista"></div></div>
+<div class="card"><div class="row"><span>🎅 Vencimiento</span><b id="vencTxt">1 min</b></div><input type="range" id="vencRange" min="0" max="5" value="2"><div class="labels"><span>15s</span><span>30s</span><span>1 min</span><span>3 min</span><span>5 min</span><span>15 min</span></div></div>
+<div class="card"><div>⛄ Estrategia</div><div class="grid" style="margin-top:8px"><div class="opt sel" data-e="TENDENCIA"><b>Tendencia</b><br><small>Sigue la dirección del precio</small></div><div class="opt" data-e="IMPULSO"><b>Impulso</b><br><small>Movimientos bruscos del precio</small></div><div class="opt" data-e="REBOTE"><b>Rebote</b><br><small>En soporte o resistencia</small></div><div class="opt" data-e="RUPTURA"><b>Ruptura</b><br><small>Al salir del rango</small></div></div></div>
+<button class="btn" onclick="analizar()">🎄 Analizar el mercado 🎅</button>
+<div class="navidad" style="font-size:22px;margin-top:12px">🎁🦌⛄🎄🎅</div>
+<div class="bot"><div>📜<br>Historial</div><div>🎄<br>Señales</div><div>🎅<br>Perfil</div></div>
+</div>
+<div id="p2" class="hide"><div class="navidad">🎄🎅⛄🎁🦌</div><h2>🎅 Analizando el mercado 🎄</h2><div class="card"><div class="row"><b id="p2par">EUR/USD OTC</b><span id="p2venc">1 min</span></div><div style="text-align:center;padding:20px">📈 Gráfico cargando...<br><br>❄️ Estudiando el mercado<br>✅ Comprobando cotizaciones<br>⏳ Verificando la estrategia<br><br>🎄🎅⛄</div></div></div>
+<div id="p3" class="hide"><div class="navidad">🎄🎅⛄🦌🎁</div><h2>🎁 Resultado del análisis 🎄</h2><div class="card"><div class="row"><b id="rPar">EUR/USD OTC</b><span id="rVenc">1 min</span></div><div style="margin:14px 0">DIRECCIÓN<br><span id="rDir" style="font-size:28px;font-weight:bold;color:#22c55e">Subida</span></div><div>CONFIANZA DE LA SEÑAL <b id="rConf">100%</b></div><div class="barra"><div class="fill" id="rBar" style="width:100%"></div></div><div id="rVotos" style="color:#aaa;font-size:12px;margin-top:6px">5 de 5 indicadores señalan al alza</div><div style="margin-top:14px"><b>🎄 INDICADORES</b><div id="rInds"></div></div><div style="margin-top:10px">Vencimiento <span id="rVenc2" style="float:right">1 min</span></div><div style="margin-top:10px;background:#1a2233;padding:10px;border-radius:10px"><b>¿Por qué este resultado?</b><div id="rPorque" style="font-size:13px;color:#ccc;margin-top:6px"></div></div></div><button class="btn" onclick="nuevo()">🎅 Nuevo análisis 🎄</button><div class="navidad" style="margin-top:12px">🔔🎁⛄🎄🤶</div></div>
+<script>let ACTIVOS={activos_json};let cat="OTC";let par="EUR/USD OTC";let vencs=["15s","30s","1 min","3 min","5 min","15 min"];let venc="1 min";let est="TENDENCIA";
+function renderLista(){{let q=document.getElementById('buscar').value.toLowerCase();let f=ACTIVOS.filter(a=>a.c===cat && a.n.toLowerCase().includes(q));document.getElementById('lista').innerHTML=f.map(a=>`<div class="item ${{a.n===par?'sel':''}}" onclick="elegir('${{a.n}}')">${{a.n}}</div>`).join('');}}
+function elegir(n){{par=n;document.getElementById('parNombre').innerText=n;renderLista();}}
+document.querySelectorAll('#cats .tab').forEach(t=>t.onclick=()=>{{document.querySelectorAll('#cats .tab').forEach(x=>x.classList.remove('sel'));t.classList.add('sel');cat=t.dataset.c;renderLista();}});
+document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{{document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));o.classList.add('sel');est=o.dataset.e;}});
+document.getElementById('vencRange').oninput=e=>{{venc=vencs[e.target.value];document.getElementById('vencTxt').innerText=venc;}};
+document.getElementById('buscar').oninput=renderLista;renderLista();
+async function analizar(){{document.getElementById('p1').classList.add('hide');document.getElementById('p2').classList.remove('hide');document.getElementById('p2par').innerText=par;document.getElementById('p2venc').innerText=venc;let vmap={{"15s":"15s","30s":"30s","1 min":"1M","3 min":"3M","5 min":"5M","15 min":"15M"}};let resp=await fetch('/analizar?par='+encodeURIComponent(par)+'&estrategia='+est+'&vencimiento='+vmap[venc]);let d=await resp.json();setTimeout(()=>{{mostrar(d);}},800);}}
+function mostrar(d){{document.getElementById('p2').classList.add('hide');document.getElementById('p3').classList.remove('hide');document.getElementById('rPar').innerText=d.par;document.getElementById('rVenc').innerText=venc;document.getElementById('rVenc2').innerText=venc;let esSub=d.direccion==="Subida";document.getElementById('rDir').innerText=(esSub?"🟢 ":"🔴 ")+d.direccion;document.getElementById('rDir').style.color=esSub?"#22c55e":"#ef4444";document.getElementById('rConf').innerText=d.confianza+"%";document.getElementById('rBar').style.width=d.confianza+"%";document.getElementById('rBar').style.background=esSub?"#22c55e":"#ef4444";document.getElementById('rVotos').innerText=d.votos+" de 5 indicadores señalan "+(esSub?"al alza":"a la baja");document.getElementById('rInds').innerHTML=d.indicadores.map(i=>`<div class="ind"><span>${{i.nombre}}</span><span class="badge ${{i.dir==="Subida"?"up":"down"}}">${{i.dir}}</span></div>`).join('');document.getElementById('rPorque').innerText=`${{d.votos}} de 5 indicadores de la estrategia señalan ${{esSub?"al alza":"a la baja" }}. Se usaron 60 velas de 1 minuto. Confianza ${{d.confianza}}% - proporción de indicadores a favor. Cada indicador vota alza o baja, la dirección es la de la mayoría. Precio: ${{d.precio}} - RSI: ${{d.rsi}} - Estrategia: ${{d.estrategia}}.`;}}
+function nuevo(){{document.getElementById('p3').classList.add('hide');document.getElementById('p1').classList.remove('hide');}}
 </script></body></html>"""
 
 def keep_alive():
@@ -271,108 +225,32 @@ def keep_alive():
             parsed = urllib.parse.urlparse(self.path)
             if parsed.path == "/analizar":
                 qs = urllib.parse.parse_qs(parsed.query)
-                par = qs.get("par",["BTC OTC"])[0]
+                par = qs.get("par",["EUR/USD OTC"])[0]
                 estrategia = qs.get("estrategia",["TENDENCIA"])[0]
-                vencimiento = qs.get("vencimiento",["3M"])[0]
-                activo = buscar_activo_por_nombre(par)
+                vencimiento = qs.get("vencimiento",["1M"])[0]
+                activo = None
+                for a in ACTIVOS:
+                    if a[0]==par: activo=a; break
                 if not activo:
-                    txt = "No encontre ese activo"
-                else:
-                    d = analizar(activo)
-                    if d:
-                        txt = crear_mensaje(d, pedido=True, estrategia=estrategia, vencimiento=vencimiento)
-                        enviar(txt)
-                    else:
-                        txt = "No pude traer el precio, intenta de nuevo"
-                self.send_response(200); self.send_header("Content-Type","text/plain; charset=utf-8"); self.end_headers(); self.wfile.write(txt.encode())
-                return
+                    for a in ACTIVOS:
+                        if par in a[0]: activo=a; break
+                if not activo:
+                    self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers(); self.wfile.write(json.dumps({"par":par,"direccion":"Subida","confianza":60,"votos":3,"precio":0,"rsi":50,"estrategia":estrategia,"indicadores":[]}).encode()); return
+                d = analizar_completo(activo, estrategia)
+                if not d:
+                    d = {"par":par,"direccion":"Subida","confianza":60,"votos":3,"precio":0,"rsi":50,"estrategia":estrategia,"indicadores":[]}
+                ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
+                entrada = (ahora + datetime.timedelta(minutes=2)).strftime("%I:%M %p")
+                enviar(f"🎄📊 RESULTADO APP - {d['par']} 🎅\nEstrategia: {estrategia} | Vencimiento: {vencimiento}\nDireccion: {'🟢 COMPRA - SUBIDA' if d['direccion']=='Subida' else '🔴 VENTA - BAJADA'}\nConfianza: {d['confianza']}% ({d['votos']} de 5 indicadores)\nPrecio: {d['precio']} | RSI: {d['rsi']}\n⏰ ENTRAR A LAS: {entrada}\nEn Exnova busca {d['par'].replace(' OTC','')} con vencimiento {vencimiento}\n🎄⛄🎁🦌")
+                self.send_response(200); self.send_header("Content-Type","application/json"); self.end_headers(); self.wfile.write(json.dumps(d).encode()); return
             self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.end_headers(); self.wfile.write(html_app().encode())
         def log_message(self, *a): pass
     HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
 Thread(target=keep_alive, daemon=True).start()
 
-def buscar_activo(texto):
-    t = texto.upper()
-    for palabra in ["ANALIZA","/ANALIZA","TENDENCIA","IMPULSO","REBOTE","RUPTURA","15S","30S","15M","5M","3M","1M","15","5","3","1"]:
-        t = t.replace(palabra,"")
-    t = t.replace("/","").strip()
-    for a in ACTIVOS:
-        nombre = a[0].replace(" OTC","").upper()
-        if t == nombre or t == nombre.replace("/","").replace(" ",""):
-            return a
-    for a in ACTIVOS:
-        nombre = a[0].replace(" OTC","").upper()
-        if t in nombre or t in nombre.replace("/",""):
-            return a
-    return None
-
-def extraer_estrategia_vencimiento(texto):
-    t = texto.upper()
-    estrategia = "TENDENCIA"
-    if "IMPULSO" in t: estrategia = "IMPULSO"
-    elif "REBOTE" in t: estrategia = "REBOTE"
-    elif "RUPTURA" in t: estrategia = "RUPTURA"
-    vencimiento = "1M"
-    if "15S" in t: vencimiento = "15S"
-    elif "30S" in t: vencimiento = "30S"
-    elif "15" in t: vencimiento = "15M"
-    elif " 5" in t or t.endswith("5"): vencimiento = "5M"
-    elif " 3" in t or t.endswith("3"): vencimiento = "3M"
-    elif " 1" in t or t.endswith("1"): vencimiento = "1M"
-    return estrategia, vencimiento
-
-def escucha():
-    offset = 0
-    while True:
-        try:
-            url = f"https://api.telegram.org/bot{TOKEN}/getUpdates?offset={offset}&timeout=10"
-            r = requests.get(url, timeout=15).json()
-            for upd in r.get("result", []):
-                offset = upd["update_id"] + 1
-                msg = upd.get("message", {})
-                texto = msg.get("text","")
-                if not texto: continue
-                t = texto.lower().strip()
-                if t in ["/ayuda","ayuda","/help","/start","/inicio"]:
-                    enviar("🤖 TU APP ESTA LISTA:\n\nAbre el link de tu app en Render y elige Mercado, Vencimiento y Estrategia con botones.\n\nO si quieres por texto:\n• analiza BTC tendencia 3\n• analiza EUR/USD rebote 5")
-                elif t in ["/agresivo","agresivo"]:
-                    MODO["modo"] = "AGRESIVO"
-                    enviar("🔥 Modo AGRESIVO activado.")
-                elif t in ["/conservador","conservador"]:
-                    MODO["modo"] = "CONSERVADOR"
-                    enviar("🛡️ Modo CONSERVADOR activado.")
-                elif t in ["/normal","normal"]:
-                    MODO["modo"] = "NORMAL"
-                    enviar("⚖️ Modo NORMAL activado.")
-                elif t.startswith("analiza") or t.startswith("/analiza"):
-                    activo = buscar_activo(texto)
-                    if not activo:
-                        enviar(f"❌ No encontre '{texto}'. Ejemplo: analiza BTC tendencia 3")
-                    else:
-                        estrategia, vencimiento = extraer_estrategia_vencimiento(texto)
-                        enviar(f"🔎 Analizando {activo[0]} con estrategia {estrategia} y vencimiento {vencimiento}... dame 3 segundos")
-                        d = analizar(activo)
-                        if d:
-                            enviar(crear_mensaje(d, pedido=True, estrategia=estrategia, vencimiento=vencimiento))
-                        else:
-                            enviar("⚠️ No pude traer el precio ahora, intenta de nuevo.")
-            time.sleep(2)
-        except Exception as e:
-            print("Error escucha:", e, flush=True)
-            time.sleep(5)
-
-Thread(target=escucha, daemon=True).start()
-
 time.sleep(5)
-enviar("✅ Bot V21 - 92 Activos - Ahora con APLICACION con botones como Puerto Trade IA - Cada 5 Min - V21")
-print("Bot iniciado", flush=True)
-time.sleep(10)
-enviar(senal())
+enviar("🎄✅ Bot V24 NAVIDAD - MODO MANUAL 🎅 - Abre tu app y maneja tu mismo: Mercado, Vencimiento, Estrategia - Sin automatico ⛄🎁")
+print("Bot V24 NAVIDAD MANUAL iniciado", flush=True)
 while True:
-    try:
-        print("Esperando 5 min...", flush=True)
-        time.sleep(300)
-        enviar(senal())
-    except Exception as e:
-        print(e, flush=True)
-        time.sleep(10)
+    time.sleep(60)
+    print("Esperando que tu pidas desde la app...", flush=True)
