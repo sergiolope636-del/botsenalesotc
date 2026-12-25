@@ -2,7 +2,7 @@ import time,threading,requests,os
 from flask import Flask,request,jsonify,render_template_string
 from datetime import datetime,timedelta
 TOKEN="9079752505:AAGFlAhZv8V93E3GAdk71pB7xv0Ju6zWFKo"
-CHAT_ID="TU_CHAT_ID"
+CHAT_ID="8105949226"
 app=Flask(__name__)
 ACTIVOS=[("EURUSD=X","EUR/USD OTC"),("GBPUSD=X","GBP/USD OTC"),("USDJPY=X","USD/JPY OTC"),("AUDUSD=X","AUD/USD OTC"),("USDCAD=X","USD/CAD OTC"),("USDCHF=X","USD/CHF OTC"),("NZDUSD=X","NZD/USD OTC"),("EURGBP=X","EUR/GBP OTC"),("EURJPY=X","EUR/JPY OTC"),("GBPJPY=X","GBP/JPY OTC"),("AUDJPY=X","AUD/JPY OTC"),("EURAUD=X","EUR/AUD OTC"),("GBPAUD=X","GBP/AUD OTC"),("EURCAD=X","EUR/CAD OTC"),("GBPCAD=X","GBP/CAD OTC"),("AUDCAD=X","AUD/CAD OTC"),("CHFJPY=X","CHF/JPY OTC"),("CADJPY=X","CAD/JPY OTC"),("BTC-USD","BTC/USD"),("ETH-USD","ETH/USD"),("SOL-USD","SOL/USD"),("XRP-USD","XRP/USD"),("^GSPC","S&P 500"),("^DJI","Dow Jones"),("^IXIC","Nasdaq"),("^FTSE","FTSE 100"),("GC=F","Oro"),("SI=F","Plata"),("CL=F","Petroleo"),("NG=F","Gas Natural")]
 def precios(simbolo):
