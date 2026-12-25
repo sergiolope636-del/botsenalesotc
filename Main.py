@@ -57,7 +57,7 @@ def analizar_activo(simbolo,nombre):
         puntos-=1
     direccion="SUBIDA" if puntos>=0 else "BAJADA"
     confianza=min(95,55+abs(puntos)*10)
-    return {"simbolo":simbolo,"nombre":nombre,"precio":round(precio,5),"rsi":r,"sma":round(sma,5),"macd":round(macd,5),"direccion":direccion,"confianza":confianza}def enviar(texto):
+    return {"simbolo":simbolo,"nombre":nombre,"precio":round(precio,5),"rsi":r,"sma":round(sma,5),"macd":round(macd,5),"direccion":direccion,"confianza":confianza} def enviar(texto):
     try:
         requests.post("https://api.telegram.org/bot"+TOKEN+"/sendMessage",data={"chat_id":CHAT_ID,"text":texto},timeout=10)
     except:
@@ -90,7 +90,7 @@ def senales_automaticas():
                 enviar_senal(mejor,automatica=True)
         except Exception as e:
             print(e)
-threading.Thread(target=senales_automaticas,daemon=True).start()HTML="<html><head><meta name=viewport content='width=device-width,initial-scale=1'><title>Mi Trade IA</title><style>body{background:#0b1020;color:white;font-family:Arial;text-align:center;padding:15px}button{background:#1c2547;color:white;border:1px solid #445;padding:12px;margin:5px;border-radius:10px;width:44%}button.sel{background:#c0392b}.rojo{background:#e74c3c;width:92%;font-size:18px;padding:16px}</style></head><body><h1>🎄 Mi Trade IA 🎅</h1><p>Elige un activo</p><div id=lista></div><br><button class=rojo onclick=analizar()>🎄 Analizar el mercado 🎅</button><h2 id=res></h2><script>let activos=ACTIVOS_JSON,sel=activos[0];activos.forEach(a=>{let b=document.createElement('button');b.innerText=a[1];b.onclick=()=>{sel=a};document.getElementById('lista').appendChild(b)});async function analizar(){res.innerText='Analizando...';let r=await fetch('/analizar?simbolo='+encodeURIComponent(sel[0])+'&nombre='+encodeURIComponent(sel[1]));let d=await r.json();res.innerHTML=d.nombre+'<br>'+d.direccion+' '+d.confianza+'%<br>Precio: '+d.precio+'<br>RSI: '+d.rsi}</script></body></html>"
+threading.Thread(target=senales_automaticas,daemon=True).start() HTML="<html><head><meta name=viewport content='width=device-width,initial-scale=1'><title>Mi Trade IA</title><style>body{background:#0b1020;color:white;font-family:Arial;text-align:center;padding:15px}button{background:#1c2547;color:white;border:1px solid #445;padding:12px;margin:5px;border-radius:10px;width:44%}button.sel{background:#c0392b}.rojo{background:#e74c3c;width:92%;font-size:18px;padding:16px}</style></head><body><h1>🎄 Mi Trade IA 🎅</h1><p>Elige un activo</p><div id=lista></div><br><button class=rojo onclick=analizar()>🎄 Analizar el mercado 🎅</button><h2 id=res></h2><script>let activos=ACTIVOS_JSON,sel=activos[0];activos.forEach(a=>{let b=document.createElement('button');b.innerText=a[1];b.onclick=()=>{sel=a};document.getElementById('lista').appendChild(b)});async function analizar(){res.innerText='Analizando...';let r=await fetch('/analizar?simbolo='+encodeURIComponent(sel[0])+'&nombre='+encodeURIComponent(sel[1]));let d=await r.json();res.innerHTML=d.nombre+'<br>'+d.direccion+' '+d.confianza+'%<br>Precio: '+d.precio+'<br>RSI: '+d.rsi}</script></body></html>"
 @app.route("/")
 def inicio():
     import json
