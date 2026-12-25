@@ -44,11 +44,34 @@ def analizar_completo(activo,estrategia):
     if confianza==0: confianza=60
     inds=[{"nombre":"EMA 8/21","dir":"Subida" if ema8>ema21 else "Bajada"},{"nombre":"SMA 5/20","dir":"Subida" if sma5>sma20 else "Bajada"},{"nombre":"MACD 12/26/9","dir":"Subida" if macd>0 else "Bajada"},{"nombre":"ADX 14","dir":"Subida" if cambio>0 else "Bajada"},{"nombre":"Supertrend 10/3","dir":"Subida" if sup else "Bajada"}]
     return {"par":nombre,"precio":precio,"direccion":"Subida" if subida else "Bajada","confianza":confianza,"votos":votos,"indicadores":inds,"rsi":round(rsi_calc(precios),1),"estrategia":estrategia,"entrar":confianza>=80}
+def senales_automaticas():
+    time.sleep(20)
+    enviar("🎄🤖 Señales automáticas ACTIVADAS\nCada 5 minutos te mando solo las fuertes de 80% o 100% ✅")
+    while True:
+        try:
+            fuertes=[]
+            for act in ACTIVOS:
+                d=analizar_completo(act,"TENDENCIA")
+                if d and d["confianza"]>=80:
+                    fuertes.append(d)
+                time.sleep(0.3)
+            fuertes=sorted(fuertes,key=lambda x:x["confianza"],reverse=True)[:3]
+            ahora=datetime.datetime.now()-datetime.timedelta(hours=5)
+            entrada=(ahora+datetime.timedelta(minutes=2)).strftime("%I:%M %p")
+            if fuertes:
+                for d in fuertes:
+                    enviar(f"🎄🤖 SEÑAL AUTOMÁTICA 🎅\n✅ ENTRAR - Señal fuerte\n📊 {d['par']}\n{'🟢 COMPRA SUBIDA' if d['direccion']=='Subida' else '🔴 VENTA BAJADA'} {d['confianza']}%\nTENDENCIA | 1M\nPrecio {d['precio']} RSI {d['rsi']}\n⏰ ENTRAR {entrada}")
+                    time.sleep(1)
+            else:
+                enviar("🎄🤖 Revisé el mercado\n⛔ No hay señal fuerte de 80% ahora\nEspero 5 minutos y vuelvo a revisar ❄️")
+        except Exception as e:
+            print(e)
+        time.sleep(300)
 def html_app():
     activos_json=json.dumps([{"n":a[0],"c":a[3]} for a in ACTIVOS])
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>🎄 Mi Trade IA 🎅</title>
 <style>@keyframes caer{{0%{{transform:translateY(-10vh) translateX(0) rotate(0deg)}}100%{{transform:translateY(110vh) translateX(40px) rotate(360deg)}}}}.nieve{{position:fixed;top:-10vh;z-index:9999;pointer-events:none;animation:caer linear infinite}}body{{background:#0b0f1a;color:#fff;font-family:Arial;margin:0;padding:14px;overflow-x:hidden}}h2{{text-align:center;margin:6px}}.top{{text-align:center;color:#aaa;font-size:12px}}.navidad{{text-align:center;font-size:28px}}.tabs{{display:flex;gap:6px;margin:12px 0}}.tab{{flex:1;padding:10px;text-align:center;background:#1a2233;border-radius:20px;cursor:pointer;font-size:13px}}.tab.sel{{background:#fff;color:#000;font-weight:bold}}.card{{background:#131a2a;padding:14px;border-radius:14px;margin:10px 0}}.row{{display:flex;justify-content:space-between;align-items:center}}input[type=range]{{width:100%}}.labels{{display:flex;justify-content:space-between;font-size:11px;color:#aaa}}.grid{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}.opt{{background:#1a2233;padding:12px;border-radius:12px;cursor:pointer}}.opt.sel{{border:1px solid #ef4444;background:#2a1620}}.opt small{{color:#aaa}}.btn{{width:100%;background:#ef4444;color:#fff;border:none;padding:16px;border-radius:12px;font-size:16px;font-weight:bold;margin-top:10px}}.btn2{{flex:1;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:bold;color:#fff;cursor:pointer}}#buscar{{width:100%;padding:12px;border-radius:10px;border:none;background:#1a2233;color:#fff;margin:8px 0;box-sizing:border-box}}.lista{{max-height:300px;overflow:auto}}.item{{padding:12px;border-bottom:1px solid #222;cursor:pointer}}.item.sel{{background:#2563eb}}.badge{{padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold}}.up{{background:#22c55e;color:#000}}.down{{background:#ef4444}}.barra{{height:10px;background:#222;border-radius:10px;overflow:hidden}}.fill{{height:100%}}.ind{{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #222}}.bot{{display:flex;justify-content:space-around;margin-top:14px;color:#aaa;font-size:12px;text-align:center}}.bot div{{cursor:pointer;padding:8px}}.hide{{display:none}}.stats{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}}.stat{{background:#1a2233;padding:12px;border-radius:12px}}.stat b{{font-size:24px;display:block}}.aviso{{padding:16px;border-radius:12px;text-align:center;font-size:20px;font-weight:bold;margin:12px 0}}</style></head><body>
-<div id="p1"><div class="navidad">🎄🎅⛄🦌🎁</div><h2>🎅 Mi Trade IA 🎄</h2><div class="top">❄️ Solo entra con 80% o más ❄️</div>
+<div id="p1"><div class="navidad">🎄🎅⛄🦌🎁</div><h2>🎅 Mi Trade IA 🎄</h2><div class="top">🤖 Señales automáticas cada 5 min a Telegram</div>
 <div class="card"><div class="stats"><div class="stat"><b id="sPos" style="color:#22c55e">0</b>✅ Positivas</div><div class="stat"><b id="sNeg" style="color:#ef4444">0</b>❌ Negativas</div><div class="stat"><b id="sPct">0%</b>📊 Acierto</div></div></div>
 <div class="tabs" id="cats"><div class="tab sel" data-c="OTC">OTC</div><div class="tab" data-c="Cripto">Cripto</div><div class="tab" data-c="Indices">Indices</div><div class="tab" data-c="Materias">Materias</div></div>
 <div class="card"><div style="color:#aaa;font-size:12px">🎄 Mercado</div><b id="parNombre">EUR/USD OTC</b><input id="buscar" placeholder="Buscar un activo... Ej: Eur"><div class="lista" id="lista"></div></div>
@@ -77,7 +100,7 @@ document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{{document.querySelec
 document.getElementById('vencRange').oninput=e=>{{venc=vencs[e.target.value];document.getElementById('vencTxt').innerText=venc;}};
 document.getElementById('buscar').oninput=renderLista;renderLista();stats();
 async function analizar(){{yaGuardo=false;document.getElementById('guardado').innerText='';document.getElementById('p1').classList.add('hide');document.getElementById('p4').classList.add('hide');document.getElementById('p2').classList.remove('hide');document.getElementById('p2par').innerText=par;document.getElementById('p2venc').innerText=venc;let vmap={{"15s":"15s","30s":"30s","1 min":"1M","3 min":"3M","5 min":"5M","15 min":"15M"}};let r=await fetch('/analizar?par='+encodeURIComponent(par)+'&estrategia='+est+'&vencimiento='+vmap[venc]);let d=await r.json();ultimo=d;setTimeout(()=>mostrar(d),800);}}
-function mostrar(d){{document.getElementById('p2').classList.add('hide');document.getElementById('p3').classList.remove('hide');document.getElementById('rPar').innerText=d.par;document.getElementById('rVenc').innerText=venc;let sub=d.direccion==="Subida";let entrar=d.confianza>=80;let aviso=document.getElementById('rAviso');if(entrar){{aviso.innerText='✅ ENTRAR - Señal fuerte';aviso.style.background='#14532d';aviso.style.color='#22c55e';aviso.style.border='2px solid #22c55e';}}else{{aviso.innerText='⛔ NO ENTRAR - Señal débil';aviso.style.background='#450a0a';aviso.style.color='#ef4444';aviso.style.border='2px solid #ef4444';}}document.getElementById('rDir').innerText=(sub?"🟢 ":"🔴 ")+d.direccion;document.getElementById('rDir').style.color=sub?"#22c55e":"#ef4444";document.getElementById('rConf').innerText=d.confianza+"%";document.getElementById('rBar').style.width=d.confianza+"%";document.getElementById('rBar').style.background=entrar?"#22c55e":"#ef4444";document.getElementById('rVotos').innerText=d.votos+" de 5 indicadores";document.getElementById('rInds').innerHTML=d.indicadores.map(i=>`<div class="ind"><span>${{i.nombre}}</span><span class="badge ${{i.dir==="Subida"?"up":"down"}}">${{i.dir}}</span></div>`).join('');document.getElementById('rPorque').innerText=(entrar?'Señal fuerte. ':'Confianza bajita, mejor espera otra. ')+d.votos+" de 5 indicadores señalan "+(sub?"al alza":"a la baja")+". Precio: "+d.precio+" RSI: "+d.rsi;}}
+function mostrar(d){{document.getElementById('p2').classList.add('hide');document.getElementById('p3').classList.remove('hide');document.getElementById('rPar').innerText=d.par;document.getElementById('rVenc').innerText=venc;let sub=d.direccion==="Subida";let entrar=d.confianza>=80;let aviso=document.getElementById('rAviso');if(entrar){{aviso.innerText='✅ ENTRAR - Señal fuerte';aviso.style.background='#14532d';aviso.style.color='#22c55e';aviso.style.border='2px solid #22c55e';}}else{{aviso.innerText='⛔ NO ENTRAR - Señal débil';aviso.style.background='#450a0a';aviso.style.color='#ef4444';aviso.style.border='2px solid #ef4444';}}document.getElementById('rDir').innerText=(sub?"🟢 ":"🔴 ")+d.direccion;document.getElementById('rDir').style.color=sub?"#22c55e":"#ef4444";document.getElementById('rConf').innerText=d.confianza+"%";document.getElementById('rBar').style.width=d.confianza+"%";document.getElementById('rBar').style.background=entrar?"#22c55e":"#ef4444";document.getElementById('rVotos').innerText=d.votos+" de 5 indicadores";document.getElementById('rInds').innerHTML=d.indicadores.map(i=>`<div class="ind"><span>${{i.nombre}}</span><span class="badge ${{i.dir==="Subida"?"up":"down"}}">${{i.dir}}</span></div>`).join('');document.getElementById('rPorque').innerText=(entrar?'Señal fuerte. ':'Confianza bajita, mejor espera otra. ')+'Precio: '+d.precio+' RSI: '+d.rsi;}}
 function nuevo(){{volver();}}
 </script></body></html>"""
 def keep_alive():
@@ -85,11 +108,4 @@ def keep_alive():
         def do_GET(self):
             p=urllib.parse.urlparse(self.path)
             if p.path=="/analizar":
-                qs=urllib.parse.parse_qs(p.query);par=qs.get("par",["EUR/USD OTC"])[0];est=qs.get("estrategia",["TENDENCIA"])[0];ven=qs.get("vencimiento",["1M"])[0]
-                act=next((a for a in ACTIVOS if a[0]==par),None);d=analizar_completo(act,est) if act else None
-                if not d: d={"par":par,"direccion":"Subida","confianza":60,"votos":3,"precio":0,"rsi":50,"estrategia":est,"indicadores":[],"entrar":False}
-                ahora=datetime.datetime.now()-datetime.timedelta(hours=5);entrada=(ahora+datetime.timedelta(minutes=2)).strftime("%I:%M %p")
-                aviso="✅ ENTRAR - Señal fuerte" if d["confianza"]>=80 else "⛔ NO ENTRAR - Señal débil"
-                enviar(f"🎄📊 {d['par']} 🎅\\n{aviso}\\n{est} | {ven}\\n{'🟢 COMPRA SUBIDA' if d['direccion']=='Subida' else '🔴 VENTA BAJADA'} {d['confianza']}%\\nPrecio {d['precio']} RSI {d['rsi']}\\n⏰ ENTRAR {entrada}")
-                self.send_response(200);self.send_header("Content-Type","application/json");self.end_headers();self.wfile.write(json.dumps(d).encode());return
-            self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(html_app().enc
+                qs=urllib.parse.parse_qs(p.query);
