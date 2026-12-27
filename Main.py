@@ -21,7 +21,7 @@ ACTIVOS = [
     ("TAO OTC", "TAOUSDT", "BINANCE"), ("BTC OTC", "BTCUSDT", "BINANCE"),
     ("ETH OTC", "ETHUSDT", "BINANCE"), ("DYDX OTC", "DYDXUSDT", "BINANCE"),
     ("PEPE OTC", "PEPEUSDT", "BINANCE"), ("SOL OTC", "SOLUSDT", "BINANCE"),
-    ("DOGE OTC", "DOGEUSDT", "BINANCE"), ("XRP OTC", "XRPUSDT", "BINANCE"),
+    ("DOGECOIN OTC", "DOGEUSDT", "BINANCE"), ("XRP OTC", "XRPUSDT", "BINANCE"),
     ("ADA OTC", "ADAUSDT", "BINANCE"), ("LINK OTC", "LINKUSDT", "BINANCE"),
     ("PENGU OTC", "PENGUUSDT", "BINANCE"), ("RAY OTC", "RAYUSDT", "BINANCE"),
     ("SUI OTC", "SUIUSDT", "BINANCE"), ("Bitcoin Cash OTC", "BCHUSDT", "BINANCE"),
@@ -33,6 +33,7 @@ ACTIVOS = [
     ("Floki OTC", "FLOKIUSDT", "BINANCE"), ("Graph OTC", "GRTUSDT", "BINANCE"),
     ("Immutable OTC", "IMXUSDT", "BINANCE"), ("Injective OTC", "INJUSDT", "BINANCE"),
     ("IOTA OTC", "IOTAUSDT", "BINANCE"), ("Jupiter OTC", "JUPUSDT", "BINANCE"),
+    ("Dogewifhat OTC", "WIFUSDT", "BINANCE"),
     ("EUR/USD OTC", "EURUSD=X", "YAHOO"), ("GBP/USD OTC", "GBPUSD=X", "YAHOO"),
     ("EUR/GBP OTC", "EURGBP=X", "YAHOO"), ("AUD/CAD OTC", "AUDCAD=X", "YAHOO"),
     ("NZD/USD OTC", "NZDUSD=X", "YAHOO"), ("US 500 OTC", "^GSPC", "YAHOO"),
@@ -141,11 +142,9 @@ def senal():
     candidatos = []
     for d in analizados:
         if d["rsi"] <= 35 and d["posicion"] <= 0.15:
-            # Binance dice COMPRA, te mando VENTA al contrario
             candidatos.append({**d, "binance": "COMPRA", "direccion": "VENTA",
                                "fuerza": round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)})
         elif d["rsi"] >= 65 and d["posicion"] >= 0.85:
-            # Binance dice VENTA, te mando COMPRA al contrario
             candidatos.append({**d, "binance": "VENTA", "direccion": "COMPRA",
                                "fuerza": round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)})
     if not candidatos:
@@ -154,14 +153,15 @@ def senal():
     mejor = candidatos[0]
     par = mejor["par"]; par_base = par.replace(" OTC","")
     rsi = mejor["rsi"]; precio = mejor["precio"]
-    entrada_dt = (ahora + datetime.timedelta(minutes=2)).replace(second=0, microsecond=0)
+    # Entrada 1 minuto despues que antes: era +2, ahora +3
+    entrada_dt = (ahora + datetime.timedelta(minutes=3)).replace(second=0, microsecond=0)
     entrada = entrada_dt.strftime("%I:%M %p")
     direccion = "🟢 COMPRA - LONG 🟢" if mejor["direccion"] == "COMPRA" else "🔴 VENTA - SHORT 🔴"
     mot = f"⚠️ INVERTIDA: Binance decia {mejor['binance']} con RSI {rsi}, pero en Exnova ya se movio. Entras al contrario: {mejor['direccion']}."
     return f"📊 SENAL INVERTIDA - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nActivos que dieron: {len(candidatos)} de {len(analizados)} analizados\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
 
 time.sleep(5)
-enviar("✅ Bot V21 - Todas las senales invertidas: Binance dice venta, te mando compra. Binance dice compra, te mando venta")
+enviar("✅ Bot V22 - Entrada 1 minuto despues, senales invertidas")
 print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
