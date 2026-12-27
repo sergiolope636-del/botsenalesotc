@@ -91,10 +91,10 @@ def senal():
     candidatos = []
     for d in analizados:
         if d["rsi"] <= 35 and d["posicion"] <= 0.15:
-            candidatos.append({**d, "binance": "COMPRA", "direccion": "VENTA",
+            candidatos.append({**d, "direccion": "COMPRA",
                                "fuerza": round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)})
         elif d["rsi"] >= 65 and d["posicion"] >= 0.85:
-            candidatos.append({**d, "binance": "VENTA", "direccion": "COMPRA",
+            candidatos.append({**d, "direccion": "VENTA",
                                "fuerza": round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)})
     if not candidatos:
         return f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} criptos y ninguna dio con la estrategia.\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada."
@@ -105,11 +105,11 @@ def senal():
     entrada_dt = (ahora + datetime.timedelta(minutes=3)).replace(second=0, microsecond=0)
     entrada = entrada_dt.strftime("%I:%M %p")
     direccion = "🟢 COMPRA - LONG 🟢" if mejor["direccion"] == "COMPRA" else "🔴 VENTA - SHORT 🔴"
-    mot = f"⚠️ INVERTIDA: Binance decia {mejor['binance']} con RSI {rsi}, pero en Exnova ya se movio. Entras al contrario: {mejor['direccion']}."
-    return f"📊 SENAL INVERTIDA - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
+    mot = f"Normal, sin invertir: Binance dice {mejor['direccion']} con RSI {rsi} en zona extrema, buscando rebote."
+    return f"📊 SENAL NORMAL - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
 
 time.sleep(5)
-enviar("✅ Bot V24 - Solo 17 criptos confirmadas en Exnova, invertidas, entrada 1 minuto despues")
+enviar("✅ Bot V25 - Normal sin invertir, 17 criptos confirmadas, demo")
 print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
