@@ -140,16 +140,14 @@ def senal():
     hora_actual = ahora.strftime("%I:%M:%S %p")
     candidatos = []
     for d in analizados:
-        if d["rsi"] >= 95 and d["posicion"] >= 0.85:
-            # Binance dice venta con RSI 100, en Exnova ya bajo: COMPRA al contrario
-            candidatos.append({**d, "direccion": "COMPRA", "invertida": True, "fuerza": 100 + d["rsi"]})
-        elif d["rsi"] <= 5 and d["posicion"] <= 0.15:
-            # Binance dice compra con RSI 0, en Exnova ya subio: VENTA al contrario
-            candidatos.append({**d, "direccion": "VENTA", "invertida": True, "fuerza": 100 + (100 - d["rsi"])})
-        elif 20 <= d["rsi"] <= 35 and d["posicion"] <= 0.15:
-            candidatos.append({**d, "direccion": "COMPRA", "invertida": False, "fuerza": round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)})
-        elif 65 <= d["rsi"] <= 80 and d["posicion"] >= 0.85:
-            candidatos.append({**d, "direccion": "VENTA", "invertida": False, "fuerza": round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)})
+        if d["rsi"] <= 35 and d["posicion"] <= 0.15:
+            # Binance dice COMPRA, te mando VENTA al contrario
+            candidatos.append({**d, "binance": "COMPRA", "direccion": "VENTA",
+                               "fuerza": round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)})
+        elif d["rsi"] >= 65 and d["posicion"] >= 0.85:
+            # Binance dice VENTA, te mando COMPRA al contrario
+            candidatos.append({**d, "binance": "VENTA", "direccion": "COMPRA",
+                               "fuerza": round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)})
     if not candidatos:
         return f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} activos y ninguno dio con la estrategia.\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada."
     candidatos.sort(key=lambda x: x["fuerza"], reverse=True)
@@ -158,20 +156,12 @@ def senal():
     rsi = mejor["rsi"]; precio = mejor["precio"]
     entrada_dt = (ahora + datetime.timedelta(minutes=2)).replace(second=0, microsecond=0)
     entrada = entrada_dt.strftime("%I:%M %p")
-    if mejor["direccion"] == "COMPRA":
-        direccion = "🟢 COMPRA - LONG 🟢"
-    else:
-        direccion = "🔴 VENTA - SHORT 🔴"
-    if mejor["invertida"]:
-        mot = f"⚠️ SENAL INVERTIDA: Binance toco RSI {rsi} y decia lo contrario, pero en Exnova ya se movio. Por eso entras al contrario: {mejor['direccion']}."
-    elif mejor["direccion"] == "COMPRA":
-        mot = f"RSI en {rsi} y precio pegado a la banda inferior {mejor['banda_inf']}. Dio con la estrategia de compra."
-    else:
-        mot = f"RSI en {rsi} y precio pegado a la banda superior {mejor['banda_sup']}. Dio con la estrategia de venta."
-    return f"📊 SENAL CON ESTRATEGIA - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nActivos que dieron: {len(candidatos)} de {len(analizados)} analizados\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
+    direccion = "🟢 COMPRA - LONG 🟢" if mejor["direccion"] == "COMPRA" else "🔴 VENTA - SHORT 🔴"
+    mot = f"⚠️ INVERTIDA: Binance decia {mejor['binance']} con RSI {rsi}, pero en Exnova ya se movio. Entras al contrario: {mejor['direccion']}."
+    return f"📊 SENAL INVERTIDA - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nActivos que dieron: {len(candidatos)} de {len(analizados)} analizados\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
 
 time.sleep(5)
-enviar("✅ Bot V20 - Igual que el V19, pero si Binance toca RSI 100 manda COMPRA al contrario y si toca RSI 0 manda VENTA")
+enviar("✅ Bot V21 - Todas las senales invertidas: Binance dice venta, te mando compra. Binance dice compra, te mando venta")
 print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
