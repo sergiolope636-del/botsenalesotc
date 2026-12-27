@@ -104,6 +104,7 @@ def rsi_calc(precios, periodo=14):
     avg_gain = sum(gains[-periodo:]) / periodo
     avg_loss = sum(losses[-periodo:]) / periodo
     if avg_loss == 0: return 100
+    if avg_gain == 0: return 0
     return 100 - (100 / (1 + avg_gain / avg_loss))
 
 def analizar(activo):
@@ -137,15 +138,20 @@ def senal():
         return "⚠️ No pude conectar ahora, reintentando en 5 minutos."
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     hora_actual = ahora.strftime("%I:%M:%S %p")
-    compras = [d for d in analizados if d["rsi"] <= 35 and d["posicion"] <= 0.15]
-    ventas = [d for d in analizados if d["rsi"] >= 65 and d["posicion"] >= 0.85]
-    for d in compras:
-        d["direccion"] = "COMPRA"; d["fuerza"] = round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)
-    for d in ventas:
-        d["direccion"] = "VENTA"; d["fuerza"] = round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)
-    candidatos = compras + ventas
+    candidatos = []
+    for d in analizados:
+        if d["rsi"] >= 95 and d["posicion"] >= 0.85:
+            # Binance dice venta con RSI 100, en Exnova ya bajo: COMPRA al contrario
+            candidatos.append({**d, "direccion": "COMPRA", "invertida": True, "fuerza": 100 + d["rsi"]})
+        elif d["rsi"] <= 5 and d["posicion"] <= 0.15:
+            # Binance dice compra con RSI 0, en Exnova ya subio: VENTA al contrario
+            candidatos.append({**d, "direccion": "VENTA", "invertida": True, "fuerza": 100 + (100 - d["rsi"])})
+        elif 20 <= d["rsi"] <= 35 and d["posicion"] <= 0.15:
+            candidatos.append({**d, "direccion": "COMPRA", "invertida": False, "fuerza": round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)})
+        elif 65 <= d["rsi"] <= 80 and d["posicion"] >= 0.85:
+            candidatos.append({**d, "direccion": "VENTA", "invertida": False, "fuerza": round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)})
     if not candidatos:
-        return f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} activos y ninguno dio con la estrategia.\nCompra: RSI 35 o menos + banda de abajo\nVenta: RSI 65 o mas + banda de arriba\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada."
+        return f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} activos y ninguno dio con la estrategia.\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada."
     candidatos.sort(key=lambda x: x["fuerza"], reverse=True)
     mejor = candidatos[0]
     par = mejor["par"]; par_base = par.replace(" OTC","")
@@ -154,14 +160,18 @@ def senal():
     entrada = entrada_dt.strftime("%I:%M %p")
     if mejor["direccion"] == "COMPRA":
         direccion = "🟢 COMPRA - LONG 🟢"
-        mot = f"RSI en {rsi} (35 o menos) y precio pegado a la banda inferior {mejor['banda_inf']}. Dio con la estrategia de compra."
     else:
         direccion = "🔴 VENTA - SHORT 🔴"
-        mot = f"RSI en {rsi} (65 o mas) y precio pegado a la banda superior {mejor['banda_sup']}. Dio con la estrategia de venta."
-    return f"📊 SENAL CON ESTRATEGIA - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio actual: {precio}\nRSI real: {rsi}\nActivos que dieron con la estrategia: {len(candidatos)} de {len(analizados)} analizados\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
+    if mejor["invertida"]:
+        mot = f"⚠️ SENAL INVERTIDA: Binance toco RSI {rsi} y decia lo contrario, pero en Exnova ya se movio. Por eso entras al contrario: {mejor['direccion']}."
+    elif mejor["direccion"] == "COMPRA":
+        mot = f"RSI en {rsi} y precio pegado a la banda inferior {mejor['banda_inf']}. Dio con la estrategia de compra."
+    else:
+        mot = f"RSI en {rsi} y precio pegado a la banda superior {mejor['banda_sup']}. Dio con la estrategia de venta."
+    return f"📊 SENAL CON ESTRATEGIA - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nActivos que dieron: {len(candidatos)} de {len(analizados)} analizados\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
 
 time.sleep(5)
-enviar("✅ Bot V19 - Solo senales que den con la estrategia, nada al azar - Si ninguno da, avisa SIN ENTRADA")
+enviar("✅ Bot V20 - Igual que el V19, pero si Binance toca RSI 100 manda COMPRA al contrario y si toca RSI 0 manda VENTA")
 print("Bot iniciado", flush=True)
 time.sleep(10)
 enviar(senal())
