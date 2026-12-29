@@ -2,7 +2,8 @@ import os
 import time, requests, datetime
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import math
+import math, json
+from urllib.parse import quote
 
 def keep_alive():
     class H(BaseHTTPRequestHandler):
@@ -34,6 +35,48 @@ def enviar(m):
         print("ENVIADO", flush=True)
     except Exception as e:
         print("Error enviar:", e, flush=True)
+
+def enviar_foto(foto_url, texto):
+    try:
+        url = "https://api.telegram.org/bot" + str(TOKEN) + "/sendPhoto"
+        r = requests.post(url, json={"chat_id": CHAT_ID, "photo": foto_url, "caption": texto[:1024]}, timeout=15)
+        if not r.json().get("ok"):
+            enviar(texto)
+        print("FOTO ENVIADA", flush=True)
+    except Exception as e:
+        print("Error foto:", e, flush=True)
+        enviar(texto)
+
+def crear_grafico(nombre, simbolo, direccion):
+    try:
+        for base in ["https://api.binance.com", "https://api.binance.us", "https://api1.binance.com"]:
+            try:
+                r = requests.get(base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=30", timeout=8).json()
+                if isinstance(r, list) and len(r) > 20:
+                    precios = [float(x[4]) for x in r]
+                    break
+            except Exception:
+                continue
+        else:
+            return None
+        verde = direccion == "COMPRA"
+        color = "#16c784" if verde else "#ea3943"
+        fondo = "rgba(22,199,132,0.25)" if verde else "rgba(234,57,67,0.25)"
+        flecha = "COMPRA ▲" if verde else "VENTA ▼"
+        config = {
+            "type": "line",
+            "data": {"labels": list(range(1, len(precios)+1)),
+                     "datasets": [{"label": nombre + " - " + flecha, "data": precios,
+                                   "borderColor": color, "backgroundColor": fondo,
+                                   "fill": True, "borderWidth": 3, "pointRadius": 0, "tension": 0.3}]},
+            "options": {"title": {"display": True, "text": nombre + "  " + flecha, "fontSize": 22, "fontColor": color},
+                        "legend": {"display": False},
+                        "scales": {"xAxes": [{"display": False}]}}
+        }
+        return "https://quickchart.io/chart?w=800&h=450&bkg=white&c=" + quote(json.dumps(config))
+    except Exception as e:
+        print("Error grafico:", e, flush=True)
+        return None
 
 def get_datos_binance(simbolo):
     for base in ["https://api.binance.com", "https://api.binance.us", "https://api1.binance.com"]:
@@ -71,7 +114,7 @@ def analizar(activo):
         banda_inf = sma - 2*desv
         ancho = banda_sup - banda_inf
         posicion = (precio - banda_inf) / ancho if ancho > 0 else 0.5
-        return {"par": nombre, "precio": precio, "rsi": round(rsi_calc(precios),1),
+        return {"par": nombre, "simbolo": simbolo, "precio": precio, "rsi": round(rsi_calc(precios),1),
                 "posicion": round(posicion,3)}
     except Exception as e:
         print("Error analizar", e, flush=True)
@@ -102,22 +145,34 @@ def senal():
     mejor = candidatos[0]
     par = mejor["par"]; par_base = par.replace(" OTC","")
     rsi = mejor["rsi"]; precio = mejor["precio"]
+    fuerza_pct = min(100, 50 + mejor["fuerza"])
+    barra = "█" * round(fuerza_pct/10) + "░" * (10 - round(fuerza_pct/10))
+    nivel = "MUY FUERTE 💪" if fuerza_pct >= 85 else "FUERTE" if fuerza_pct >= 70 else "NORMAL"
     entrada_dt = (ahora + datetime.timedelta(minutes=3)).replace(second=0, microsecond=0)
     entrada = entrada_dt.strftime("%I:%M %p")
     direccion = "🟢 COMPRA - LONG 🟢" if mejor["direccion"] == "COMPRA" else "🔴 VENTA - SHORT 🔴"
     mot = f"Normal, sin invertir: Binance dice {mejor['direccion']} con RSI {rsi} en zona extrema, buscando rebote."
-    return f"📊 SENAL NORMAL - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
+    texto = f"📊 SENAL NORMAL - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\nFuerza de la senal: {fuerza_pct}% - {nivel}\n{barra}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
+    foto = crear_grafico(par, mejor["simbolo"], mejor["direccion"])
+    return (foto, texto) if foto else texto
+
+def enviar_senal():
+    resultado = senal()
+    if isinstance(resultado, tuple):
+        enviar_foto(resultado[0], resultado[1])
+    else:
+        enviar(resultado)
 
 time.sleep(5)
 enviar("✅ Bot V25 - Normal sin invertir, 17 criptos confirmadas, demo")
 print("Bot iniciado", flush=True)
 time.sleep(10)
-enviar(senal())
+enviar_senal()
 while True:
     try:
         print("Esperando 5 min...", flush=True)
         time.sleep(300)
-        enviar(senal())
+        enviar_senal()
     except Exception as e:
         print(e, flush=True)
         time.sleep(10)
