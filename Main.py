@@ -60,31 +60,38 @@ def crear_grafico(nombre, simbolo, direccion):
                 continue
         if not velas:
             return None
-        aperturas = [float(x[1]) for x in velas]
-        cierres = [float(x[4]) for x in velas]
-        colores = ["#16c784" if c >= a else "#ea3943" for a, c in zip(aperturas, cierres)]
+        cuerpos = []
+        mechas = []
+        colores = []
+        for x in velas:
+            apertura, alto, bajo, cierre = float(x[1]), float(x[2]), float(x[3]), float(x[4])
+            if cierre == apertura:
+                cierre = apertura * 1.0001
+            cuerpos.append([apertura, cierre])
+            mechas.append([bajo, alto])
+            colores.append("#16c784" if cierre >= apertura else "#ea3943")
         minimo = min(float(x[3]) for x in velas)
         maximo = max(float(x[2]) for x in velas)
         margen = (maximo - minimo) * 0.25 if maximo > minimo else maximo * 0.01
         verde = direccion == "COMPRA"
-        flecha = "🟢 COMPRA ▲" if verde else "🔴 VENTA ▼"
+        flecha = "COMPRA ▲" if verde else "VENTA ▼"
         color_titulo = "#16c784" if verde else "#ea3943"
         config = {
             "type": "bar",
-            "data": {"labels": list(range(1, len(cierres)+1)),
+            "data": {"labels": list(range(1, len(velas)+1)),
                      "datasets": [
-                         {"type": "line", "data": cierres, "borderColor": "#ffffff",
-                          "backgroundColor": "transparent", "fill": False,
-                          "borderWidth": 2, "pointRadius": 0, "tension": 0.2},
-                         {"type": "bar", "data": cierres, "backgroundColor": colores,
-                          "borderColor": colores, "borderWidth": 1}
+                         {"data": mechas, "backgroundColor": colores, "borderColor": colores,
+                          "borderWidth": 1, "barPercentage": 0.15, "categoryPercentage": 0.9},
+                         {"data": cuerpos, "backgroundColor": colores, "borderColor": colores,
+                          "borderWidth": 1, "barPercentage": 0.75, "categoryPercentage": 0.9}
                      ]},
             "options": {
                 "title": {"display": True, "text": nombre + "  " + flecha, "fontSize": 24, "fontColor": color_titulo},
                 "legend": {"display": False},
                 "scales": {
-                    "xAxes": [{"display": False, "gridLines": {"display": False}}],
-                    "yAxes": [{"ticks": {"min": minimo - margen, "max": maximo + margen, "fontColor": "#ffffff"},
+                    "xAxes": [{"display": False, "stacked": True, "gridLines": {"display": False}}],
+                    "yAxes": [{"stacked": False,
+                               "ticks": {"min": minimo - margen, "max": maximo + margen, "fontColor": "#ffffff"},
                                "gridLines": {"color": "rgba(255,255,255,0.15)"}}]
                 }
             }
