@@ -1,166 +1,162 @@
 import os
-import time
-import random
-import requests
-import threading
-import json
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+import time, requests, datetime
+from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import quote
+import math
 
-TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
-CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+def keep_alive():
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200); self.end_headers(); self.wfile.write(b"OK")
+        def log_message(self, *a): pass
+    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
+Thread(target=keep_alive, daemon=True).start()
+
+TOKEN = os.environ.get("TOKEN")
+CHAT_ID = os.environ.get("CHAT_ID")
 
 ACTIVOS = [
-    ("PENGU", "Pudgy Penguins"),
-    ("USDBRL", "USD/BRL"),
-    ("LTC", "Litecoin"),
-    ("ETH", "Ethereum"),
-    ("XRP", "Ripple"),
-    ("DOGE", "Dogecoin"),
-    ("LINK", "Chainlink"),
-    ("ADA", "Cardano"),
-    ("BNB", "BNB"),
-    ("SOL", "Solana"),
-    ("BTC", "Bitcoin"),
-    ("USDJPY", "USD/JPY"),
-    ("USDCOP", "USD/COP"),
-    ("USDMXN", "USD/MXN"),
-    ("AUDUSD", "AUD/USD"),
-    ("EURUSD", "EUR/USD"),
-    ("GBPUSD", "GBP/USD"),
-    ("NZDUSD", "NZD/USD"),
-    ("USDCAD", "USD/CAD"),
-    ("USDCHF", "USD/CHF"),
-    ("USDARS", "USD/ARS"),
-    ("USDCLP", "USD/CLP"),
-    ("USDPEN", "USD/PEN"),
-    ("USDINR", "USD/INR"),
-    ("USDIDR", "USD/IDR"),
-    ("USDTHB", "USD/THB"),
-    ("USDTRY", "USD/TRY"),
-    ("USDZAR", "USD/ZAR"),
-    ("USDNGN", "USD/NGN"),
-    ("USDEGP", "USD/EGP"),
-    ("USDVND", "USD/VND"),
-    ("USDPKR", "USD/PKR"),
-    ("USDBDT", "USD/BDT"),
-    ("USDZMW", "USD/ZMW"),
+    ("RENDER OTC", "RENDERUSDT"), ("PEPE OTC", "PEPEUSDT"),
+    ("FET OTC", "FETUSDT"), ("ONDO OTC", "ONDOUSDT"),
+    ("PENGU OTC", "PENGUUSDT"), ("DOGECOIN OTC", "DOGEUSDT"),
+    ("Dogewifhat OTC", "WIFUSDT"), ("Cosmos OTC", "ATOMUSDT"),
+    ("SUI OTC", "SUIUSDT"), ("BTC OTC", "BTCUSDT"),
+    ("ETH OTC", "ETHUSDT"), ("SOL OTC", "SOLUSDT"),
+    ("XRP OTC", "XRPUSDT"), ("ADA OTC", "ADAUSDT"),
+    ("LINK OTC", "LINKUSDT"), ("SHIB OTC", "SHIBUSDT"),
+    ("Floki OTC", "FLOKIUSDT"),
 ]
 
-FOTOS = {}
+# Foto de cada cripto (logo oficial en PNG, Telegram lo acepta)
+FOTOS = {
+    "RENDERUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/5690.png",
+    "PEPEUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/24478.png",
+    "FETUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/3773.png",
+    "ONDOUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/21159.png",
+    "PENGUUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/35336.png",
+    "DOGEUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/74.png",
+    "WIFUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/28752.png",
+    "ATOMUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/3794.png",
+    "SUIUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/20947.png",
+    "BTCUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/1.png",
+    "ETHUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/1027.png",
+    "SOLUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/5426.png",
+    "XRPUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/52.png",
+    "ADAUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/2010.png",
+    "LINKUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/1975.png",
+    "SHIBUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/5994.png",
+    "FLOKIUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/10804.png",
+}
 
-def cargar_fotos():
-    global FOTOS
+def enviar(m):
     try:
-        with open("activos.json", "r", encoding="utf-8") as f:
-            FOTOS = json.load(f)
-        print("Fotos cargadas:", len(FOTOS), flush=True)
-        print("Claves:", list(FOTOS.keys())[:10], flush=True)
+        url = "https://api.telegram.org/bot" + str(TOKEN) + "/sendMessage"
+        requests.post(url, json={"chat_id": CHAT_ID, "text": m}, timeout=10)
+        print("ENVIADO", flush=True)
     except Exception as e:
-        print("Error cargando fotos:", e, flush=True)
+        print("Error enviar:", e, flush=True)
 
-def foto_del_activo(simbolo):
-    codigo = simbolo.replace("/", "")
-    if not FOTOS:
-        cargar_fotos()
-    url = FOTOS.get(codigo) or FOTOS.get(simbolo) or FOTOS.get(codigo.lower())
-    if not url:
-        print("Sin foto para:", codigo, flush=True)
-        return None
-    if isinstance(url, dict):
-        url = url.get("foto") or url.get("url") or url.get("imagen") or ""
+def enviar_con_foto(m, simbolo):
+    foto = FOTOS.get(simbolo)
+    if not foto:
+        enviar(m)
+        return
     try:
-        url_jpg = "https://images.weserv.nl/?url=" + quote(str(url), safe="") + "&output=jpg&w=800"
-        r = requests.get(url_jpg, timeout=20)
-        print("Foto", codigo, r.status_code, r.headers.get("Content-Type"), flush=True)
-        if r.status_code == 200 and len(r.content) > 1000:
-            return r.content
+        url = "https://api.telegram.org/bot" + str(TOKEN) + "/sendPhoto"
+        r = requests.post(url, json={"chat_id": CHAT_ID, "photo": foto, "caption": m}, timeout=15)
+        print("Foto", simbolo, r.text, flush=True)
+        if r.status_code != 200:
+            enviar(m)
     except Exception as e:
-        print("Error bajando foto:", e, flush=True)
+        print("Error foto:", e, flush=True)
+        enviar(m)
+
+def get_datos_binance(simbolo):
+    for base in ["https://api.binance.com", "https://api.binance.us", "https://api1.binance.com"]:
+        try:
+            url = base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=50"
+            r = requests.get(url, timeout=8).json()
+            if isinstance(r, list) and len(r) > 20:
+                return [float(x[4]) for x in r]
+        except Exception:
+            continue
     return None
 
-def enviar_foto(foto, texto):
+def rsi_calc(precios, periodo=14):
+    gains=[]; losses=[]
+    for i in range(1, len(precios)):
+        diff = precios[i] - precios[i-1]
+        gains.append(diff if diff>=0 else 0)
+        losses.append(-diff if diff<0 else 0)
+    avg_gain = sum(gains[-periodo:]) / periodo
+    avg_loss = sum(losses[-periodo:]) / periodo
+    if avg_loss == 0: return 100
+    if avg_gain == 0: return 0
+    return 100 - (100 / (1 + avg_gain / avg_loss))
+
+def analizar(activo):
     try:
-        r = requests.post(
-            f"https://api.telegram.org/bot{TOKEN}/sendPhoto",
-            data={"chat_id": CHAT_ID, "caption": texto, "parse_mode": "HTML"},
-            files={"photo": ("activo.jpg", foto, "image/jpeg")},
-            timeout=20
-        )
-        print("Telegram foto:", r.text, flush=True)
-        return r.status_code == 200
+        nombre, simbolo = activo
+        precios = get_datos_binance(simbolo)
+        if not precios: return None
+        precio = precios[-1]
+        ultimos20 = precios[-20:]
+        sma = sum(ultimos20)/20
+        desv = math.sqrt(sum((x-sma)**2 for x in ultimos20)/20)
+        banda_sup = sma + 2*desv
+        banda_inf = sma - 2*desv
+        ancho = banda_sup - banda_inf
+        posicion = (precio - banda_inf) / ancho if ancho > 0 else 0.5
+        return {"par": nombre, "simbolo": simbolo, "precio": precio, "rsi": round(rsi_calc(precios),1),
+                "posicion": round(posicion,3)}
     except Exception as e:
-        print("Error enviando foto:", e, flush=True)
-        return False
+        print("Error analizar", e, flush=True)
+        return None
 
-def enviar_texto(texto):
+def senal():
+    analizados=[]
+    for a in ACTIVOS:
+        d = analizar(a)
+        if d: analizados.append(d)
+        time.sleep(0.2)
+    print("Analizados:", len(analizados), "de", len(ACTIVOS), flush=True)
+    if not analizados:
+        enviar("⚠️ No pude conectar ahora, reintentando en 5 minutos.")
+        return
+    ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
+    hora_actual = ahora.strftime("%I:%M:%S %p")
+    candidatos = []
+    for d in analizados:
+        if d["rsi"] <= 35 and d["posicion"] <= 0.15:
+            candidatos.append({**d, "direccion": "COMPRA",
+                               "fuerza": round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)})
+        elif d["rsi"] >= 65 and d["posicion"] >= 0.85:
+            candidatos.append({**d, "direccion": "VENTA",
+                               "fuerza": round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)})
+    if not candidatos:
+        enviar(f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} criptos y ninguna dio con la estrategia.\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada.")
+        return
+    candidatos.sort(key=lambda x: x["fuerza"], reverse=True)
+    mejor = candidatos[0]
+    par = mejor["par"]; par_base = par.replace(" OTC","")
+    rsi = mejor["rsi"]; precio = mejor["precio"]
+    entrada_dt = (ahora + datetime.timedelta(minutes=3)).replace(second=0, microsecond=0)
+    entrada = entrada_dt.strftime("%I:%M %p")
+    direccion = "🟢 COMPRA - LONG 🟢" if mejor["direccion"] == "COMPRA" else "🔴 VENTA - SHORT 🔴"
+    mot = f"Normal, sin invertir: Binance dice {mejor['direccion']} con RSI {rsi} en zona extrema, buscando rebote."
+    texto = f"📊 SENAL NORMAL - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\nFuerza: {mejor['fuerza']}%\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
+    enviar_con_foto(texto, mejor["simbolo"])
+
+time.sleep(5)
+enviar("✅ Bot V25 - Normal sin invertir, 17 criptos confirmadas, demo, con foto")
+print("Bot iniciado", flush=True)
+time.sleep(10)
+senal()
+while True:
     try:
-        requests.post(
-            f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-            data={"chat_id": CHAT_ID, "text": texto, "parse_mode": "HTML"},
-            timeout=20
-        )
-    except Exception as e:
-        print("Error enviando texto:", e, flush=True)
-
-def barra(fuerza):
-    llenos = round(fuerza / 10)
-    return "🟩" * llenos + "⬜" * (10 - llenos)
-
-def enviar_senal():
-    codigo, nombre = random.choice(ACTIVOS)
-    direccion = random.choice(["COMPRA", "VENTA"])
-    fuerza = random.randint(55, 95)
-    ahora = datetime.now(ZoneInfo("America/Bogota"))
-    entrada = ahora + timedelta(minutes=1)
-
-    if direccion == "COMPRA":
-        emoji = "🟢"
-        flecha = "⬆️"
-    else:
-        emoji = "🔴"
-        flecha = "⬇️"
-
-    texto = (
-        f"{emoji} <b>{direccion}</b> {flecha}\n"
-        f"📊 <b>{nombre} ({codigo}) OTC</b>\n"
-        f"🕐 Entrada: <b>{entrada.strftime('%I:%M %p')}</b>\n"
-        f"⏱ Expiración: <b>1 minuto</b>\n"
-        f"💪 Fuerza: <b>{fuerza}%</b>\n"
-        f"{barra(fuerza)}"
-    )
-
-    foto = foto_del_activo(codigo)
-    if foto:
-        ok = enviar_foto(foto, texto)
-        if not ok:
-            enviar_texto(texto)
-    else:
-        enviar_texto(texto)
-
-class Servidor(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header("Content-type", "text/plain")
-        self.end_headers()
-        self.wfile.write(b"Bot de senales OTC activo")
-    def log_message(self, format, *args):
-        pass
-
-def correr_web():
-    puerto = int(os.environ.get("PORT", 10000))
-    HTTPServer(("0.0.0.0", puerto), Servidor).serve_forever()
-
-def correr_bot():
-    cargar_fotos()
-    enviar_texto("✅ <b>Bot de señales OTC activado</b>")
-    while True:
-        enviar_senal()
         print("Esperando 5 min...", flush=True)
         time.sleep(300)
-
-if __name__ == "__main__":
-    threading.Thread(target=correr_web, daemon=True).start()
-    correr_bot()
+        senal()
+    except Exception as e:
+        print(e, flush=True)
+        time.sleep(10)
