@@ -60,38 +60,27 @@ def crear_grafico(nombre, simbolo, direccion):
                 continue
         if not velas:
             return None
-        cuerpos = []
-        mechas = []
-        colores = []
+        datos = []
         for x in velas:
-            apertura, alto, bajo, cierre = float(x[1]), float(x[2]), float(x[3]), float(x[4])
-            if cierre == apertura:
-                cierre = apertura * 1.0001
-            cuerpos.append([apertura, cierre])
-            mechas.append([bajo, alto])
-            colores.append("#16c784" if cierre >= apertura else "#ea3943")
-        minimo = min(float(x[3]) for x in velas)
-        maximo = max(float(x[2]) for x in velas)
-        margen = (maximo - minimo) * 0.25 if maximo > minimo else maximo * 0.01
+            datos.append({"x": int(x[0]), "o": float(x[1]), "h": float(x[2]),
+                          "l": float(x[3]), "c": float(x[4])})
         verde = direccion == "COMPRA"
         flecha = "COMPRA ▲" if verde else "VENTA ▼"
         color_titulo = "#16c784" if verde else "#ea3943"
         config = {
-            "type": "bar",
-            "data": {"labels": list(range(1, len(velas)+1)),
-                     "datasets": [
-                         {"data": mechas, "backgroundColor": colores, "borderColor": colores,
-                          "borderWidth": 1, "barPercentage": 0.15, "categoryPercentage": 0.9},
-                         {"data": cuerpos, "backgroundColor": colores, "borderColor": colores,
-                          "borderWidth": 1, "barPercentage": 0.75, "categoryPercentage": 0.9}
-                     ]},
+            "type": "candlestick",
+            "data": {"datasets": [{
+                "label": nombre,
+                "data": datos,
+                "color": {"up": "#16c784", "down": "#ea3943", "unchanged": "#999999"},
+                "borderColor": {"up": "#16c784", "down": "#ea3943", "unchanged": "#999999"}
+            }]},
             "options": {
                 "title": {"display": True, "text": nombre + "  " + flecha, "fontSize": 24, "fontColor": color_titulo},
                 "legend": {"display": False},
                 "scales": {
-                    "xAxes": [{"display": False, "stacked": True, "gridLines": {"display": False}}],
-                    "yAxes": [{"stacked": False,
-                               "ticks": {"min": minimo - margen, "max": maximo + margen, "fontColor": "#ffffff"},
+                    "xAxes": [{"display": False, "gridLines": {"display": False}}],
+                    "yAxes": [{"position": "right", "ticks": {"fontColor": "#ffffff"},
                                "gridLines": {"color": "rgba(255,255,255,0.15)"}}]
                 }
             }
