@@ -2,8 +2,7 @@ import os
 import time, requests, datetime
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import math, json
-from urllib.parse import quote
+import math, zlib, struct
 
 def keep_alive():
     class H(BaseHTTPRequestHandler):
@@ -36,11 +35,13 @@ def enviar(m):
     except Exception as e:
         print("Error enviar:", e, flush=True)
 
-def enviar_foto(foto_url, texto):
+def enviar_foto(foto_bytes, texto):
     try:
         url = "https://api.telegram.org/bot" + str(TOKEN) + "/sendPhoto"
-        r = requests.post(url, json={"chat_id": CHAT_ID, "photo": foto_url, "caption": texto[:1024]}, timeout=15)
+        r = requests.post(url, data={"chat_id": CHAT_ID, "caption": texto[:1024]},
+                          files={"photo": ("grafico.png", foto_bytes)}, timeout=20)
         if not r.json().get("ok"):
+            print("Foto rechazada:", r.text, flush=True)
             enviar(texto)
         print("FOTO ENVIADA", flush=True)
     except Exception as e:
@@ -60,32 +61,48 @@ def crear_grafico(nombre, simbolo, direccion):
                 continue
         if not velas:
             return None
-        datos = []
-        for x in velas:
-            datos.append({"x": int(x[0]), "o": float(x[1]), "h": float(x[2]),
-                          "l": float(x[3]), "c": float(x[4])})
-        verde = direccion == "COMPRA"
-        flecha = "COMPRA ▲" if verde else "VENTA ▼"
-        color_titulo = "#16c784" if verde else "#ea3943"
-        config = {
-            "type": "candlestick",
-            "data": {"datasets": [{
-                "label": nombre,
-                "data": datos,
-                "color": {"up": "#16c784", "down": "#ea3943", "unchanged": "#999999"},
-                "borderColor": {"up": "#16c784", "down": "#ea3943", "unchanged": "#999999"}
-            }]},
-            "options": {
-                "title": {"display": True, "text": nombre + "  " + flecha, "fontSize": 24, "fontColor": color_titulo},
-                "legend": {"display": False},
-                "scales": {
-                    "xAxes": [{"display": False, "gridLines": {"display": False}}],
-                    "yAxes": [{"position": "right", "ticks": {"fontColor": "#ffffff"},
-                               "gridLines": {"color": "rgba(255,255,255,0.15)"}}]
-                }
-            }
-        }
-        return "https://quickchart.io/chart?w=800&h=500&bkg=rgb(17,24,39)&c=" + quote(json.dumps(config))
+        W, H = 800, 500
+        fondo = (17, 24, 39)
+        pix = bytearray(bytes(fondo) * W * H)
+        def rect(x0, y0, x1, y1, color):
+            x0, x1 = max(0, int(x0)), min(W-1, int(x1))
+            y0, y1 = max(0, int(y0)), min(H-1, int(y1))
+            if x1 < x0: x0, x1 = x1, x0
+            if y1 < y0: y0, y1 = y1, y0
+            fila = bytes(color) * (x1 - x0 + 1)
+            for y in range(y0, y1 + 1):
+                i = (y * W + x0) * 3
+                pix[i:i+len(fila)] = fila
+        minimo = min(float(x[3]) for x in velas)
+        maximo = max(float(x[2]) for x in velas)
+        margen = (maximo - minimo) * 0.15 if maximo > minimo else maximo * 0.01
+        minimo -= margen; maximo += margen
+        def Y(precio):
+            return 40 + (maximo - precio) / (maximo - minimo) * (H - 90)
+        for i in range(6):
+            y = 40 + i * (H - 90) // 5
+            rect(20, y, W-20, y, (45, 55, 72))
+        verde = (22, 199, 132); rojo = (234, 57, 67)
+        ancho = (W - 60) / len(velas)
+        for i, x in enumerate(velas):
+            apertura, alto, bajo, cierre = float(x[1]), float(x[2]), float(x[3]), float(x[4])
+            color = verde if cierre >= apertura else rojo
+            cx = 30 + i * ancho + ancho / 2
+            rect(cx-1, Y(alto), cx+1, Y(bajo), color)
+            y1, y2 = Y(max(apertura, cierre)), Y(min(apertura, cierre))
+            if y2 - y1 < 4: y2 = y1 + 4
+            rect(cx - ancho*0.32, y1, cx + ancho*0.32, y2, color)
+        color_flecha = verde if direccion == "COMPRA" else rojo
+        rect(0, 0, W-1, 14, color_flecha)
+        rect(0, H-15, W-1, H-1, color_flecha)
+        crudo = b"".join(b"\x00" + bytes(pix[y*W*3:(y+1)*W*3]) for y in range(H))
+        def bloque(tipo, datos):
+            return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos) & 0xffffffff)
+        png = (b"\x89PNG\r\n\x1a\n"
+               + bloque(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
+               + bloque(b"IDAT", zlib.compress(crudo))
+               + bloque(b"IEND", b""))
+        return png
     except Exception as e:
         print("Error grafico:", e, flush=True)
         return None
