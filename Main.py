@@ -2,10 +2,11 @@ import os
 import time
 import random
 import requests
+import threading
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from flask import Flask
-import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import quote
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -58,9 +59,9 @@ def cargar_fotos():
         )
         if r.status_code == 200:
             FOTOS = r.json()
-            print("Fotos cargadas:", len(FOTOS))
+            print("Fotos cargadas:", len(FOTOS), flush=True)
     except Exception as e:
-        print("Error cargando fotos:", e)
+        print("Error cargando fotos:", e, flush=True)
 
 def foto_del_activo(simbolo):
     codigo = simbolo.replace("/", "")
@@ -68,13 +69,16 @@ def foto_del_activo(simbolo):
         cargar_fotos()
     url = FOTOS.get(codigo)
     if not url:
+        print("Sin foto para:", codigo, flush=True)
         return None
     try:
-        r = requests.get(url, timeout=15)
-        if r.status_code == 200:
+        url_jpg = "https://images.weserv.nl/?url=" + quote(url, safe="") + "&output=jpg&w=800"
+        r = requests.get(url_jpg, timeout=20)
+        print("Foto", codigo, r.status_code, r.headers.get("Content-Type"), flush=True)
+        if r.status_code == 200 and len(r.content) > 1000:
             return r.content
     except Exception as e:
-        print("Error bajando foto:", e)
+        print("Error bajando foto:", e, flush=True)
     return None
 
 def enviar_foto(foto, texto):
@@ -82,12 +86,13 @@ def enviar_foto(foto, texto):
         r = requests.post(
             f"https://api.telegram.org/bot{TOKEN}/sendPhoto",
             data={"chat_id": CHAT_ID, "caption": texto, "parse_mode": "HTML"},
-            files={"photo": ("activo.jpg", foto)},
+            files={"photo": ("activo.jpg", foto, "image/jpeg")},
             timeout=20
         )
+        print("Telegram foto:", r.text, flush=True)
         return r.status_code == 200
     except Exception as e:
-        print("Error enviando foto:", e)
+        print("Error enviando foto:", e, flush=True)
         return False
 
 def enviar_texto(texto):
@@ -98,7 +103,7 @@ def enviar_texto(texto):
             timeout=20
         )
     except Exception as e:
-        print("Error enviando texto:", e)
+        print("Error enviando texto:", e, flush=True)
 
 def barra(fuerza):
     llenos = round(fuerza / 10)
@@ -135,21 +140,25 @@ def enviar_senal():
     else:
         enviar_texto(texto)
 
-app = Flask(__name__)
-
-@app.route("/")
-def home():
-    return "Bot de señales OTC activo"
+class Servidor(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-type", "text/plain")
+        self.end_headers()
+        self.wfile.write(b"Bot de senales OTC activo")
+    def log_message(self, format, *args):
+        pass
 
 def correr_web():
     puerto = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=puerto)
+    HTTPServer(("0.0.0.0", puerto), Servidor).serve_forever()
 
 def correr_bot():
     cargar_fotos()
     enviar_texto("✅ <b>Bot de señales OTC activado</b>")
     while True:
         enviar_senal()
+        print("Esperando 5 min...", flush=True)
         time.sleep(300)
 
 if __name__ == "__main__":
