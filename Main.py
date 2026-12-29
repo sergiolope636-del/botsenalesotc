@@ -49,31 +49,47 @@ def enviar_foto(foto_url, texto):
 
 def crear_grafico(nombre, simbolo, direccion):
     try:
+        velas = None
         for base in ["https://api.binance.com", "https://api.binance.us", "https://api1.binance.com"]:
             try:
-                r = requests.get(base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=30", timeout=8).json()
+                r = requests.get(base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=25", timeout=8).json()
                 if isinstance(r, list) and len(r) > 20:
-                    precios = [float(x[4]) for x in r]
+                    velas = r
                     break
             except Exception:
                 continue
-        else:
+        if not velas:
             return None
+        aperturas = [float(x[1]) for x in velas]
+        cierres = [float(x[4]) for x in velas]
+        colores = ["#16c784" if c >= a else "#ea3943" for a, c in zip(aperturas, cierres)]
+        minimo = min(float(x[3]) for x in velas)
+        maximo = max(float(x[2]) for x in velas)
+        margen = (maximo - minimo) * 0.25 if maximo > minimo else maximo * 0.01
         verde = direccion == "COMPRA"
-        color = "#16c784" if verde else "#ea3943"
-        fondo = "rgba(22,199,132,0.25)" if verde else "rgba(234,57,67,0.25)"
-        flecha = "COMPRA ▲" if verde else "VENTA ▼"
+        flecha = "🟢 COMPRA ▲" if verde else "🔴 VENTA ▼"
+        color_titulo = "#16c784" if verde else "#ea3943"
         config = {
-            "type": "line",
-            "data": {"labels": list(range(1, len(precios)+1)),
-                     "datasets": [{"label": nombre + " - " + flecha, "data": precios,
-                                   "borderColor": color, "backgroundColor": fondo,
-                                   "fill": True, "borderWidth": 3, "pointRadius": 0, "tension": 0.3}]},
-            "options": {"title": {"display": True, "text": nombre + "  " + flecha, "fontSize": 22, "fontColor": color},
-                        "legend": {"display": False},
-                        "scales": {"xAxes": [{"display": False}]}}
+            "type": "bar",
+            "data": {"labels": list(range(1, len(cierres)+1)),
+                     "datasets": [
+                         {"type": "line", "data": cierres, "borderColor": "#ffffff",
+                          "backgroundColor": "transparent", "fill": False,
+                          "borderWidth": 2, "pointRadius": 0, "tension": 0.2},
+                         {"type": "bar", "data": cierres, "backgroundColor": colores,
+                          "borderColor": colores, "borderWidth": 1}
+                     ]},
+            "options": {
+                "title": {"display": True, "text": nombre + "  " + flecha, "fontSize": 24, "fontColor": color_titulo},
+                "legend": {"display": False},
+                "scales": {
+                    "xAxes": [{"display": False, "gridLines": {"display": False}}],
+                    "yAxes": [{"ticks": {"min": minimo - margen, "max": maximo + margen, "fontColor": "#ffffff"},
+                               "gridLines": {"color": "rgba(255,255,255,0.15)"}}]
+                }
+            }
         }
-        return "https://quickchart.io/chart?w=800&h=450&bkg=white&c=" + quote(json.dumps(config))
+        return "https://quickchart.io/chart?w=800&h=500&bkg=rgb(17,24,39)&c=" + quote(json.dumps(config))
     except Exception as e:
         print("Error grafico:", e, flush=True)
         return None
