@@ -3,6 +3,7 @@ import time
 import random
 import requests
 import threading
+import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -53,13 +54,10 @@ FOTOS = {}
 def cargar_fotos():
     global FOTOS
     try:
-        r = requests.get(
-            "https://botsenalesotc.onrender.com/activos.json",
-            timeout=15
-        )
-        if r.status_code == 200:
-            FOTOS = r.json()
-            print("Fotos cargadas:", len(FOTOS), flush=True)
+        with open("activos.json", "r", encoding="utf-8") as f:
+            FOTOS = json.load(f)
+        print("Fotos cargadas:", len(FOTOS), flush=True)
+        print("Claves:", list(FOTOS.keys())[:10], flush=True)
     except Exception as e:
         print("Error cargando fotos:", e, flush=True)
 
@@ -67,12 +65,14 @@ def foto_del_activo(simbolo):
     codigo = simbolo.replace("/", "")
     if not FOTOS:
         cargar_fotos()
-    url = FOTOS.get(codigo)
+    url = FOTOS.get(codigo) or FOTOS.get(simbolo) or FOTOS.get(codigo.lower())
     if not url:
         print("Sin foto para:", codigo, flush=True)
         return None
+    if isinstance(url, dict):
+        url = url.get("foto") or url.get("url") or url.get("imagen") or ""
     try:
-        url_jpg = "https://images.weserv.nl/?url=" + quote(url, safe="") + "&output=jpg&w=800"
+        url_jpg = "https://images.weserv.nl/?url=" + quote(str(url), safe="") + "&output=jpg&w=800"
         r = requests.get(url_jpg, timeout=20)
         print("Foto", codigo, r.status_code, r.headers.get("Content-Type"), flush=True)
         if r.status_code == 200 and len(r.content) > 1000:
