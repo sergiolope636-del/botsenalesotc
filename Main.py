@@ -1,6 +1,7 @@
-import os, time, requests, datetime, math
+import os, time, requests, datetime, math, io
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from PIL import Image, ImageDraw, ImageFont
 
 def keep_alive():
     class H(BaseHTTPRequestHandler):
@@ -74,6 +75,47 @@ def enviar_foto(chat, foto, texto, botones):
     r = tg("sendPhoto", chat_id=chat, photo=foto, caption=texto,
            reply_markup={"inline_keyboard": botones})
     if not r.get("ok"): enviar(texto, chat, botones)
+
+def fuente(tam):
+    for ruta in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]:
+        try: return ImageFont.truetype(ruta, tam)
+        except Exception: pass
+    return ImageFont.load_default()
+
+def tarjeta(arriba, modo, activo, exp, fuerza):
+    color = (0,170,70) if arriba else (210,30,45)
+    img = Image.new("RGB", (900,900), color)
+    d = ImageDraw.Draw(img)
+    activo = activo.replace("⭐ ","")
+    flecha = "▲" if arriba else "▼"
+    titulo = "ARRIBA" if arriba else "ABAJO"
+    tipo = "CALL · COMPRA" if arriba else "PUT · VENTA"
+    def centro(texto, y, tam):
+        f = fuente(tam); w = d.textlength(texto, font=f)
+        d.text(((900-w)/2, y), texto, font=f, fill="white")
+    centro(flecha, 60, 260)
+    centro(titulo, 360, 110)
+    centro(tipo, 490, 60)
+    centro(activo, 600, 55)
+    centro(f"{modo.upper()} · Expiración: {exp}", 680, 42)
+    centro(f"Fuerza: Fuerte {fuerza}%", 745, 48)
+    centro(datetime.datetime.utcnow().strftime("%H:%M UTC"), 815, 36)
+    buf = io.BytesIO(); img.save(buf, "PNG"); buf.seek(0)
+    return buf
+
+def enviar_tarjeta(chat, arriba, modo, activo, exp, fuerza, caption, botones):
+    import json
+    try:
+        r = requests.post(f"{API}/sendPhoto",
+            data={"chat_id": chat, "caption": caption,
+                  "reply_markup": json.dumps({"inline_keyboard": botones})},
+            files={"photo": ("tarjeta.png", tarjeta(arriba, modo, activo, exp, fuerza))},
+            timeout=20).json()
+        if r.get("ok"): return True
+        print("tarjeta", r, flush=True)
+    except Exception as e: print("tarjeta", e, flush=True)
+    return False
 
 def menu(chat):
     texto = ("🏠 Menú principal\n\n"
@@ -176,6 +218,8 @@ def generar(chat):
         time.sleep(0.8); texto += f"\n✅ {paso}"
         if msg_id: editar(chat, msg_id, texto + f"\n\n{int((i+1)/len(pasos)*100)}%")
     time.sleep(0.5)
+    botones = [[btn("📈 Abrir plataforma","menu")],[btn("🔄 Nuevo indicador","nuevo")],
+               [btn("⚙️ Cambiar parámetros","atras_activo")],[btn("🏠 Menú","menu")]]
     if not d:
         final = "⚠️ No pude conectar con las cotizaciones de ese activo. Prueba otro."
     elif modo == "pulse" and not (d["votos"][0]==d["votos"][1]==d["votos"][2]):
@@ -191,8 +235,9 @@ def generar(chat):
                  f"{nombre_modo.upper()} · {nombre_activo}\nExpiración: {exp}\n"
                  f"Fuerza: Fuerte {d['fuerza']}%\nTendencia (EMA 12/26): {d['tendencia']}\n"
                  f"Zona RSI: {d['zona']} ({d['rsi']})\nVolatilidad: {d['volatilidad']}\n{hora}")
-    botones = [[btn("📈 Abrir plataforma","menu")],[btn("🔄 Nuevo indicador","nuevo")],
-               [btn("⚙️ Cambiar parámetros","atras_activo")],[btn("🏠 Menú","menu")]]
+        if enviar_tarjeta(chat, arriba, nombre_modo, nombre_activo, exp, d["fuerza"], final, botones):
+            if msg_id: tg("deleteMessage", chat_id=chat, message_id=msg_id)
+            return
     if msg_id: editar(chat, msg_id, final, botones)
     else: enviar(final, chat, botones)
 
@@ -289,6 +334,6 @@ def automatico():
         time.sleep(300)
 
 time.sleep(5)
-enviar("✅ Bot V28 - Igualito al video + botón fijo 🏠 Menú abajo. Escribe /start")
+enviar("✅ Bot V29 - Tarjeta en imagen verde/roja igualita al video + botón fijo. Escribe /start")
 Thread(target=automatico, daemon=True).start()
 escuchar()
