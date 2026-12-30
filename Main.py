@@ -1,8 +1,6 @@
-import os
-import time, requests, datetime
+import os, time, requests, datetime, math
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import math
 
 def keep_alive():
     class H(BaseHTTPRequestHandler):
@@ -14,149 +12,285 @@ Thread(target=keep_alive, daemon=True).start()
 
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
+API = "https://api.telegram.org/bot" + str(TOKEN)
 
 ACTIVOS = [
-    ("RENDER OTC", "RENDERUSDT"), ("PEPE OTC", "PEPEUSDT"),
-    ("FET OTC", "FETUSDT"), ("ONDO OTC", "ONDOUSDT"),
-    ("PENGU OTC", "PENGUUSDT"), ("DOGECOIN OTC", "DOGEUSDT"),
-    ("Dogewifhat OTC", "WIFUSDT"), ("Cosmos OTC", "ATOMUSDT"),
-    ("SUI OTC", "SUIUSDT"), ("BTC OTC", "BTCUSDT"),
-    ("ETH OTC", "ETHUSDT"), ("SOL OTC", "SOLUSDT"),
-    ("XRP OTC", "XRPUSDT"), ("ADA OTC", "ADAUSDT"),
-    ("LINK OTC", "LINKUSDT"), ("SHIB OTC", "SHIBUSDT"),
-    ("Floki OTC", "FLOKIUSDT"),
+    ("RENDER OTC","RENDERUSDT"),("PEPE OTC","PEPEUSDT"),("FET OTC","FETUSDT"),
+    ("ONDO OTC","ONDOUSDT"),("PENGU OTC","PENGUUSDT"),("DOGECOIN OTC","DOGEUSDT"),
+    ("Dogewifhat OTC","WIFUSDT"),("Cosmos OTC","ATOMUSDT"),("SUI OTC","SUIUSDT"),
+    ("BTC OTC","BTCUSDT"),("ETH OTC","ETHUSDT"),("SOL OTC","SOLUSDT"),
+    ("XRP OTC","XRPUSDT"),("ADA OTC","ADAUSDT"),("LINK OTC","LINKUSDT"),
+    ("SHIB OTC","SHIBUSDT"),("Floki OTC","FLOKIUSDT"),
 ]
+FOTOS = {s:f"https://s2.coinmarketcap.com/static/img/coins/200x200/{i}.png" for s,i in [
+    ("RENDERUSDT",5690),("PEPEUSDT",24478),("FETUSDT",3773),("ONDOUSDT",21159),
+    ("PENGUUSDT",35336),("DOGEUSDT",74),("WIFUSDT",28752),("ATOMUSDT",3794),
+    ("SUIUSDT",20947),("BTCUSDT",1),("ETHUSDT",1027),("SOLUSDT",5426),
+    ("XRPUSDT",52),("ADAUSDT",2010),("LINKUSDT",1975),("SHIBUSDT",5994),("FLOKIUSDT",10804)]}
 
-# Foto de cada cripto (logo oficial en PNG, Telegram lo acepta)
-FOTOS = {
-    "RENDERUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/5690.png",
-    "PEPEUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/24478.png",
-    "FETUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/3773.png",
-    "ONDOUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/21159.png",
-    "PENGUUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/35336.png",
-    "DOGEUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/74.png",
-    "WIFUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/28752.png",
-    "ATOMUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/3794.png",
-    "SUIUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/20947.png",
-    "BTCUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/1.png",
-    "ETHUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/1027.png",
-    "SOLUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/5426.png",
-    "XRPUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/52.png",
-    "ADAUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/2010.png",
-    "LINKUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/1975.png",
-    "SHIBUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/5994.png",
-    "FLOKIUSDT": "https://s2.coinmarketcap.com/static/img/coins/200x200/10804.png",
+# nombre visible -> (fuente, simbolo)  B=Binance, Y=Yahoo
+FOREX = [("⭐ EUR/USD OTC",("Y","EURUSD=X")),("⭐ GBP/USD OTC",("Y","GBPUSD=X")),
+    ("⭐ AUD/CAD OTC",("Y","AUDCAD=X")),("⭐ USD/JPY OTC",("Y","JPY=X")),
+    ("⭐ AUD/USD OTC",("Y","AUDUSD=X")),("⭐ USD/CAD OTC",("Y","USDCAD=X")),
+    ("⭐ EUR/GBP OTC",("Y","EURGBP=X")),("⭐ GBP/JPY OTC",("Y","GBPJPY=X"))]
+ACCIONES = [("American Express OTC",("Y","AXP")),("Boeing OTC",("Y","BA")),
+    ("McDonald's OTC",("Y","MCD")),("Microsoft OTC",("Y","MSFT")),
+    ("Coinbase Global OTC",("Y","COIN")),("Marathon Digital OTC",("Y","MARA")),
+    ("Palantir OTC",("Y","PLTR")),("Intel OTC",("Y","INTC")),
+    ("Johnson & Johnson OTC",("Y","JNJ")),("ExxonMobil OTC",("Y","XOM")),
+    ("Amazon OTC",("Y","AMZN")),("Netflix OTC",("Y","NFLX"))]
+CRIPTO = [(n,("B",s)) for n,s in ACTIVOS] + [("Solana OTC",("B","SOLUSDT")),("Cardano OTC",("B","ADAUSDT"))]
+OTROS = [("AUS 200 OTC",("Y","^AXJO")),("100 GBP OTC",("Y","^FTSE")),
+    ("Brent Oil OTC",("Y","BZ=F")),("WTI Crude Oil OTC",("Y","CL=F")),
+    ("Silver OTC",("Y","SI=F")),("Gold OTC",("Y","GC=F"))]
+MODOS = {
+    "trend":   ("Trend", FOREX+CRIPTO),
+    "quantum": ("Quantum", FOREX),
+    "pulse":   ("Pulse", CRIPTO),
+    "wall":    ("Wall Street", ACCIONES+OTROS),
+    "expo":    ("EXPOPRIME", FOREX+ACCIONES+CRIPTO+OTROS),
 }
+EXPIRACIONES = ["30 seg","1 min","3 min","5 min","15 min","30 min"]
+estado = {}  # chat_id -> {modo, mercado, activo, pagina}
 
-def enviar(m):
-    try:
-        url = "https://api.telegram.org/bot" + str(TOKEN) + "/sendMessage"
-        requests.post(url, json={"chat_id": CHAT_ID, "text": m}, timeout=10)
-        print("ENVIADO", flush=True)
-    except Exception as e:
-        print("Error enviar:", e, flush=True)
+def tg(metodo, **kw):
+    try: return requests.post(f"{API}/{metodo}", json=kw, timeout=15).json()
+    except Exception as e: print(metodo, e, flush=True); return {}
 
-def enviar_con_foto(m, simbolo):
-    foto = FOTOS.get(simbolo)
-    if not foto:
-        enviar(m)
-        return
-    try:
-        url = "https://api.telegram.org/bot" + str(TOKEN) + "/sendPhoto"
-        r = requests.post(url, json={"chat_id": CHAT_ID, "photo": foto, "caption": m}, timeout=15)
-        print("Foto", simbolo, r.text, flush=True)
-        if r.status_code != 200:
-            enviar(m)
-    except Exception as e:
-        print("Error foto:", e, flush=True)
-        enviar(m)
+def enviar(m, chat=None, botones=None):
+    kw = {"chat_id": chat or CHAT_ID, "text": m}
+    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
+    return tg("sendMessage", **kw)
 
-def get_datos_binance(simbolo):
-    for base in ["https://api.binance.com", "https://api.binance.us", "https://api1.binance.com"]:
+def editar(chat, msg_id, m, botones=None):
+    kw = {"chat_id": chat, "message_id": msg_id, "text": m}
+    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
+    return tg("editMessageText", **kw)
+
+def btn(texto, data): return {"text": texto, "callback_data": data}
+
+def menu(chat):
+    enviar("🏠 Menú principal\n\nElige un indicador:", chat, [
+        [btn("✅ Trend","modo:trend")],
+        [btn("✅ Quantum","modo:quantum")],
+        [btn("✅ Pulse","modo:pulse")],
+        [btn("✅ Wall Street","modo:wall")],
+        [btn("✅ EXPOPRIME","modo:expo")],
+    ])
+
+def pedir_mercado(chat):
+    enviar("🔵 Elige un mercado", chat, [
+        [btn("OTC (24/7)","mercado:OTC")],
+        [btn("Mercado real","mercado:Real")],
+        [btn("⬅️ Atrás","menu")],
+    ])
+
+def pedir_activo(chat):
+    e = estado[chat]; lista = MODOS[e["modo"]][1]; pag = e.get("pagina",0)
+    trozo = lista[pag*8:(pag+1)*8]
+    botones = [[btn(n, f"activo:{pag*8+i}")] for i,(n,_) in enumerate(trozo)]
+    nav = []
+    if pag > 0: nav.append(btn("⬅️ Anterior","pag:-1"))
+    if (pag+1)*8 < len(lista): nav.append(btn("Siguiente ➡️","pag:1"))
+    if nav: botones.append(nav)
+    botones.append([btn("⬅️ Atrás","atras_mercado")])
+    enviar("🔵 Elige un activo", chat, botones)
+
+def pedir_expiracion(chat):
+    botones = [[btn(x, f"exp:{x}")] for x in EXPIRACIONES]
+    botones.append([btn("⬅️ Atrás","atras_activo")])
+    enviar("⏱ Elige la expiración", chat, botones)
+
+# ---------- datos ----------
+def precios_binance(simbolo, intervalo="1m"):
+    for base in ["https://api.binance.com","https://api.binance.us","https://api1.binance.com"]:
         try:
-            url = base + "/api/v3/klines?symbol=" + simbolo + "&interval=1m&limit=50"
-            r = requests.get(url, timeout=8).json()
-            if isinstance(r, list) and len(r) > 20:
-                return [float(x[4]) for x in r]
-        except Exception:
-            continue
+            r = requests.get(f"{base}/api/v3/klines?symbol={simbolo}&interval={intervalo}&limit=100", timeout=8).json()
+            if isinstance(r, list) and len(r) > 30: return [float(x[4]) for x in r]
+        except Exception: continue
     return None
 
-def rsi_calc(precios, periodo=14):
-    gains=[]; losses=[]
-    for i in range(1, len(precios)):
-        diff = precios[i] - precios[i-1]
-        gains.append(diff if diff>=0 else 0)
-        losses.append(-diff if diff<0 else 0)
-    avg_gain = sum(gains[-periodo:]) / periodo
-    avg_loss = sum(losses[-periodo:]) / periodo
-    if avg_loss == 0: return 100
-    if avg_gain == 0: return 0
-    return 100 - (100 / (1 + avg_gain / avg_loss))
+def precios_yahoo(simbolo, intervalo="1m"):
+    try:
+        r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(simbolo)}",
+            params={"interval": intervalo, "range": "1d"},
+            headers={"User-Agent":"Mozilla/5.0"}, timeout=8).json()
+        cierres = r["chart"]["result"][0]["indicators"]["quote"][0]["close"]
+        p = [float(x) for x in cierres if x]
+        return p if len(p) > 30 else None
+    except Exception: return None
+
+def ema(p, n):
+    k = 2/(n+1); v = p[0]
+    for x in p[1:]: v = x*k + v*(1-k)
+    return v
+
+def rsi_calc(p, periodo=14):
+    g=[]; l=[]
+    for i in range(1,len(p)):
+        d = p[i]-p[i-1]; g.append(d if d>=0 else 0); l.append(-d if d<0 else 0)
+    ag = sum(g[-periodo:])/periodo; al = sum(l[-periodo:])/periodo
+    if al == 0: return 100
+    if ag == 0: return 0
+    return 100 - (100/(1+ag/al))
+
+def analizar_manual(modo, fuente_simbolo):
+    fuente, simbolo = fuente_simbolo
+    intervalo = "5m" if modo == "wall" else "1m"
+    p = precios_binance(simbolo, intervalo) if fuente=="B" else precios_yahoo(simbolo, intervalo)
+    if not p: return None
+    e12, e26 = ema(p,12), ema(p,26)
+    tendencia = "alcista" if e12 > e26 else "bajista"
+    rsi = round(rsi_calc(p),1)
+    zona = "sobrecompra" if rsi >= 70 else "sobreventa" if rsi <= 30 else "neutral"
+    cambios = [abs(p[i]-p[i-1])/p[i-1]*100 for i in range(len(p)-14, len(p))]
+    vol = sum(cambios)/len(cambios)
+    volatilidad = "alta" if vol > 0.08 else "media" if vol > 0.03 else "baja"
+    macd = ema(p,12)-ema(p,26)
+    impulso = p[-1] - p[-4]
+    votos = [1 if tendencia=="alcista" else -1,
+             1 if rsi > 50 else -1,
+             1 if macd > 0 else -1,
+             1 if impulso > 0 else -1]
+    suma = sum(votos)
+    direccion = "COMPRA" if suma >= 0 else "VENTA"
+    fuerza = int(min(95, 55 + abs(suma)*8 + abs(rsi-50)*0.4))
+    return {"tendencia":tendencia,"rsi":rsi,"zona":zona,"volatilidad":volatilidad,
+            "direccion":direccion,"fuerza":fuerza,"votos":votos,"precio":p[-1]}
+
+def generar(chat):
+    e = estado[chat]; modo = e["modo"]; nombre_modo = MODOS[modo][0]
+    nombre_activo, fs = MODOS[modo][1][e["activo"]]
+    exp = e["exp"]
+    r = enviar(f"⏳ Generando indicador · {nombre_modo.upper()}\n\n0%", chat)
+    msg_id = r.get("result",{}).get("message_id")
+    d = analizar_manual(modo, fs)
+    pasos = ["Cotizaciones OTC conectadas",
+             f"Velas: {'5m' if modo=='wall' else '1m'}",
+             f"Tendencia (EMA 12/26): {d['tendencia'] if d else '...'}",
+             f"RSI (14): {d['rsi'] if d else '...'} {d['zona'] if d else ''}",
+             f"Volatilidad: {d['volatilidad'] if d else '...'}",
+             f"Confianza del indicador: {d['fuerza'] if d else '...'}%"]
+    texto = f"⏳ Generando indicador · {nombre_modo.upper()}\n"
+    for i, paso in enumerate(pasos):
+        time.sleep(0.8)
+        texto += f"\n✅ {paso}"
+        if msg_id: editar(chat, msg_id, texto + f"\n\n{int((i+1)/len(pasos)*100)}%")
+    time.sleep(0.5)
+    if not d:
+        final = "⚠️ No pude conectar con las cotizaciones de ese activo. Prueba otro."
+    elif modo == "pulse" and not (d["votos"][0]==d["votos"][1]==d["votos"][2]):
+        final = (f"⏳ PULSE · {nombre_activo}\n\nSin entrada: los tres algoritmos no coincidieron.\n"
+                 f"Tendencia: {d['tendencia']} · RSI: {d['rsi']}\nEspera y genera otro indicador.")
+    elif modo == "expo" and d["fuerza"] < 70:
+        final = (f"⏳ EXPOPRIME · {nombre_activo}\n\nSin entrada: indicador no es fuerte ({d['fuerza']}%).\n"
+                 f"Solo se dan indicadores fuertes. Genera otro.")
+    else:
+        arriba = d["direccion"] == "COMPRA"
+        hora = datetime.datetime.utcnow().strftime("%H:%M UTC")
+        final = (f"{'🟢' if arriba else '🔴'} Indicador: {'ARRIBA, CALL · COMPRA' if arriba else 'ABAJO, PUT · VENTA'}\n\n"
+                 f"{nombre_modo.upper()} · {nombre_activo}\n"
+                 f"Expiración: {exp}\nFuerza: Fuerte {d['fuerza']}%\n"
+                 f"Tendencia (EMA 12/26): {d['tendencia']}\n"
+                 f"Zona RSI: {d['zona']} ({d['rsi']})\nVolatilidad: {d['volatilidad']}\n{hora}")
+    botones = [[btn("📈 Abrir plataforma","menu")],
+               [btn("🔄 Nuevo indicador","nuevo")],
+               [btn("⚙️ Cambiar parámetros","atras_activo")],
+               [btn("🏠 Menú","menu")]]
+    if msg_id: editar(chat, msg_id, final, botones)
+    else: enviar(final, chat, botones)
+
+def escuchar():
+    offset = 0
+    while True:
+        try:
+            r = requests.get(f"{API}/getUpdates", params={"offset":offset,"timeout":30}, timeout=35).json()
+            for u in r.get("result",[]):
+                offset = u["update_id"]+1
+                if "message" in u:
+                    chat = u["message"]["chat"]["id"]
+                    if u["message"].get("text","").startswith("/start"): menu(chat)
+                if "callback_query" in u:
+                    cq = u["callback_query"]; chat = cq["message"]["chat"]["id"]; data = cq["data"]
+                    tg("answerCallbackQuery", callback_query_id=cq["id"])
+                    estado.setdefault(chat, {})
+                    if data == "menu": menu(chat)
+                    elif data.startswith("modo:"):
+                        estado[chat] = {"modo": data.split(":")[1], "pagina":0}; pedir_mercado(chat)
+                    elif data.startswith("mercado:"):
+                        estado[chat]["mercado"] = data.split(":")[1]; pedir_activo(chat)
+                    elif data.startswith("pag:"):
+                        estado[chat]["pagina"] += int(data.split(":")[1]); pedir_activo(chat)
+                    elif data.startswith("activo:"):
+                        estado[chat]["activo"] = int(data.split(":")[1]); pedir_expiracion(chat)
+                    elif data.startswith("exp:"):
+                        estado[chat]["exp"] = data.split(":",1)[1]
+                        Thread(target=generar, args=(chat,), daemon=True).start()
+                    elif data == "nuevo":
+                        Thread(target=generar, args=(chat,), daemon=True).start()
+                    elif data == "atras_mercado": pedir_mercado(chat)
+                    elif data == "atras_activo": pedir_activo(chat)
+        except Exception as e:
+            print("escuchar", e, flush=True); time.sleep(5)
+
+# ---------- señal normal automática (la tuya) ----------
+def enviar_con_foto(m, simbolo):
+    foto = FOTOS.get(simbolo)
+    if foto:
+        r = tg("sendPhoto", chat_id=CHAT_ID, photo=foto, caption=m)
+        if r.get("ok"): return
+    enviar(m)
 
 def analizar(activo):
-    try:
-        nombre, simbolo = activo
-        precios = get_datos_binance(simbolo)
-        if not precios: return None
-        precio = precios[-1]
-        ultimos20 = precios[-20:]
-        sma = sum(ultimos20)/20
-        desv = math.sqrt(sum((x-sma)**2 for x in ultimos20)/20)
-        banda_sup = sma + 2*desv
-        banda_inf = sma - 2*desv
-        ancho = banda_sup - banda_inf
-        posicion = (precio - banda_inf) / ancho if ancho > 0 else 0.5
-        return {"par": nombre, "simbolo": simbolo, "precio": precio, "rsi": round(rsi_calc(precios),1),
-                "posicion": round(posicion,3)}
-    except Exception as e:
-        print("Error analizar", e, flush=True)
-        return None
+    nombre, simbolo = activo
+    p = precios_binance(simbolo)
+    if not p: return None
+    precio = p[-1]; ult = p[-20:]; sma = sum(ult)/20
+    desv = math.sqrt(sum((x-sma)**2 for x in ult)/20)
+    sup, inf = sma+2*desv, sma-2*desv
+    pos = (precio-inf)/(sup-inf) if sup > inf else 0.5
+    return {"par":nombre,"simbolo":simbolo,"precio":precio,
+            "rsi":round(rsi_calc(p),1),"posicion":round(pos,3)}
 
 def senal():
-    analizados=[]
+    analizados = []
     for a in ACTIVOS:
         d = analizar(a)
         if d: analizados.append(d)
         time.sleep(0.2)
-    print("Analizados:", len(analizados), "de", len(ACTIVOS), flush=True)
     if not analizados:
-        enviar("⚠️ No pude conectar ahora, reintentando en 5 minutos.")
-        return
+        enviar("⚠️ No pude conectar ahora, reintentando en 5 minutos."); return
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
     hora_actual = ahora.strftime("%I:%M:%S %p")
     candidatos = []
     for d in analizados:
         if d["rsi"] <= 35 and d["posicion"] <= 0.15:
-            candidatos.append({**d, "direccion": "COMPRA",
-                               "fuerza": round((35 - d["rsi"]) + (0.15 - d["posicion"]) * 100)})
+            candidatos.append({**d,"direccion":"COMPRA","fuerza":round((35-d["rsi"])+(0.15-d["posicion"])*100)})
         elif d["rsi"] >= 65 and d["posicion"] >= 0.85:
-            candidatos.append({**d, "direccion": "VENTA",
-                               "fuerza": round((d["rsi"] - 65) + (d["posicion"] - 0.85) * 100)})
+            candidatos.append({**d,"direccion":"VENTA","fuerza":round((d["rsi"]-65)+(d["posicion"]-0.85)*100)})
     if not candidatos:
         enviar(f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} criptos y ninguna dio con la estrategia.\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada.")
         return
     candidatos.sort(key=lambda x: x["fuerza"], reverse=True)
-    mejor = candidatos[0]
-    par = mejor["par"]; par_base = par.replace(" OTC","")
-    rsi = mejor["rsi"]; precio = mejor["precio"]
-    entrada_dt = (ahora + datetime.timedelta(minutes=3)).replace(second=0, microsecond=0)
-    entrada = entrada_dt.strftime("%I:%M %p")
-    direccion = "🟢 COMPRA - LONG 🟢" if mejor["direccion"] == "COMPRA" else "🔴 VENTA - SHORT 🔴"
-    mot = f"Normal, sin invertir: Binance dice {mejor['direccion']} con RSI {rsi} en zona extrema, buscando rebote."
-    texto = f"📊 SENAL NORMAL - OTC 1M\n\nPar: {par}\nTipo: 🔴 OTC - En Exnova buscalo como {par}\nDireccion: {direccion}\nFuerza: {mejor['fuerza']}%\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\nAhora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {precio}\nRSI en Binance: {rsi}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n🧠 POR QUE:\n{mot}\n\n👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M."
-    enviar_con_foto(texto, mejor["simbolo"])
+    m = candidatos[0]; par_base = m["par"].replace(" OTC","")
+    entrada = (ahora + datetime.timedelta(minutes=3)).replace(second=0,microsecond=0).strftime("%I:%M %p")
+    direccion = "🟢 COMPRA - LONG 🟢" if m["direccion"]=="COMPRA" else "🔴 VENTA - SHORT 🔴"
+    texto = (f"📊 SENAL NORMAL - OTC 1M\n\nPar: {m['par']}\nTipo: 🔴 OTC - En Exnova buscalo como {m['par']}\n"
+             f"Direccion: {direccion}\nFuerza: {m['fuerza']}%\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\n"
+             f"Ahora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {m['precio']}\n"
+             f"RSI en Binance: {m['rsi']}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n"
+             f"🧠 POR QUE:\nNormal, sin invertir: Binance dice {m['direccion']} con RSI {m['rsi']} en zona extrema, buscando rebote.\n\n"
+             f"👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M.")
+    enviar_con_foto(texto, m["simbolo"])
+
+def automatico():
+    time.sleep(10)
+    while True:
+        try: senal()
+        except Exception as e: print(e, flush=True)
+        time.sleep(300)
 
 time.sleep(5)
-enviar("✅ Bot V25 - Normal sin invertir, 17 criptos confirmadas, demo, con foto")
-print("Bot iniciado", flush=True)
-time.sleep(10)
-senal()
-while True:
-    try:
-        print("Esperando 5 min...", flush=True)
-        time.sleep(300)
-        senal()
-    except Exception as e:
-        print(e, flush=True)
-        time.sleep(10)
+enviar("✅ Bot V26 - Señal normal automática + manual igualita al video, todo desbloqueado. Escribe /start")
+Thread(target=automatico, daemon=True).start()
+escuchar()
