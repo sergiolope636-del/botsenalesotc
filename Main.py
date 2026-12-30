@@ -1,27 +1,12 @@
 import os, time, requests, datetime, math, json
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import quote
-
-def keep_alive():
-    class H(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200); self.end_headers(); self.wfile.write(b"OK")
-        def log_message(self, *a): pass
-    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
-Thread(target=keep_alive, daemon=True).start()
+from urllib.parse import urlparse, parse_qs, quote
 
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
 API = "https://api.telegram.org/bot" + str(TOKEN)
-
-def banner(color, texto):
-    return f"https://placehold.co/1000x450/{color}/white/png?text={quote(texto)}"
-
-FOTO_MENU = banner("0a1e46", "EXPOPRIME\nPASO 1 · INDICADOR")
-FOTO_MERCADO = banner("0a2a6b", "Elige un mercado\nPASO 2 · MERCADO")
-FOTO_ACTIVO = banner("0a2a6b", "Elige un activo\nPASO 3 · ACTIVO")
-FOTO_EXP = banner("0a2a6b", "Elige la expiración\nPASO 4 · EXPIRACIÓN")
+APP_URL = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
 
 ACTIVOS = [
     ("RENDER OTC","RENDERUSDT"),("PEPE OTC","PEPEUSDT"),("FET OTC","FETUSDT"),
@@ -36,7 +21,6 @@ FOTOS = {s:f"https://s2.coinmarketcap.com/static/img/coins/200x200/{i}.png" for 
     ("PENGUUSDT",35336),("DOGEUSDT",74),("WIFUSDT",28752),("ATOMUSDT",3794),
     ("SUIUSDT",20947),("BTCUSDT",1),("ETHUSDT",1027),("SOLUSDT",5426),
     ("XRPUSDT",52),("ADAUSDT",2010),("LINKUSDT",1975),("SHIBUSDT",5994),("FLOKIUSDT",10804)]}
-
 FOREX = [("⭐ EUR/USD OTC",("Y","EURUSD=X")),("⭐ GBP/USD OTC",("Y","GBPUSD=X")),
     ("⭐ AUD/CAD OTC",("Y","AUDCAD=X")),("⭐ USD/JPY OTC",("Y","JPY=X")),
     ("⭐ AUD/USD OTC",("Y","AUDUSD=X")),("⭐ USD/CAD OTC",("Y","USDCAD=X")),
@@ -58,80 +42,6 @@ MODOS = {
     "wall": ("Wall Street","ORO",ACCIONES+OTROS),
     "expo": ("EXPOPRIME","DIAMANTE",FOREX+ACCIONES+CRIPTO+OTROS),
 }
-estado = {}
-
-def tg(metodo, **kw):
-    try: return requests.post(f"{API}/{metodo}", json=kw, timeout=15).json()
-    except Exception as e: print(metodo, e, flush=True); return {}
-
-def enviar(m, chat=None, botones=None):
-    kw = {"chat_id": chat or CHAT_ID, "text": m}
-    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
-    return tg("sendMessage", **kw)
-
-def btn(texto, data): return {"text": texto, "callback_data": data}
-
-def pantalla(chat, foto, texto, botones=None):
-    # Todo en el mismo mensaje: si ya existe, lo edita; si no, lo crea
-    msg_id = estado.get(chat, {}).get("msg_id")
-    if msg_id:
-        kw = {"chat_id": chat, "message_id": msg_id,
-              "media": {"type": "photo", "media": foto, "caption": texto}}
-        if botones: kw["reply_markup"] = {"inline_keyboard": botones}
-        r = tg("editMessageMedia", **kw)
-        if r.get("ok"): return r
-        print("editar pantalla fallo", r, flush=True)
-    kw = {"chat_id": chat, "photo": foto, "caption": texto}
-    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
-    r = tg("sendPhoto", **kw)
-    if r.get("ok"):
-        estado.setdefault(chat, {})["msg_id"] = r["result"]["message_id"]
-    else:
-        print("foto fallo", r, flush=True)
-        enviar(texto, chat, botones)
-    return r
-
-def editar_caption(chat, texto, botones=None):
-    msg_id = estado.get(chat, {}).get("msg_id")
-    if not msg_id: return
-    kw = {"chat_id": chat, "message_id": msg_id, "caption": texto}
-    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
-    return tg("editMessageCaption", **kw)
-
-def menu(chat):
-    texto = ("🏠 Menú principal\n\n"
-        "✅ Trend\nIndicador de tendencia\n\n"
-        "✅ Quantum\nForex · Tendencia, RSI y volatilidad con cotizaciones reales\n\n"
-        "✅ Pulse\nCripto · Solo cuando coinciden tres algoritmos\n\n"
-        "✅ Wall Street\nAcciones e índices · Consenso confirmado en gráfico de 5 min\n\n"
-        "✅ EXPOPRIME\nTodos los mercados · Todas las verificaciones, solo indicadores fuertes\n\n"
-        "Elige un indicador:")
-    pantalla(chat, FOTO_MENU, texto, [
-        [btn("✅ Trend","modo:trend")],[btn("✅ Quantum","modo:quantum")],
-        [btn("✅ Pulse","modo:pulse")],[btn("✅ Wall Street","modo:wall")],
-        [btn("✅ EXPOPRIME","modo:expo")]])
-
-def pedir_mercado(chat):
-    pantalla(chat, FOTO_MERCADO, "⏱ Elige un mercado", [
-        [btn("OTC (24/7)","mercado:OTC"), btn("Mercado real","mercado:Real")],
-        [btn("⬅️ Atrás","menu")]])
-
-def pedir_activo(chat):
-    e = estado[chat]; lista = MODOS[e["modo"]][2]; pag = e.get("pagina",0)
-    trozo = lista[pag*8:(pag+1)*8]
-    botones = [[btn(n, f"activo:{pag*8+i}")] for i,(n,_) in enumerate(trozo)]
-    nav = []
-    if pag > 0: nav.append(btn("⬅️ Anterior","pag:-1"))
-    if (pag+1)*8 < len(lista): nav.append(btn("Siguiente ➡️","pag:1"))
-    if nav: botones.append(nav)
-    botones.append([btn("⬅️ Atrás","atras_mercado")])
-    pantalla(chat, FOTO_ACTIVO, "⏱ Elige un activo", botones)
-
-def pedir_expiracion(chat):
-    pantalla(chat, FOTO_EXP, "⏱ Elige la expiración", [
-        [btn("30 seg","exp:30 seg"), btn("1 min","exp:1 min"), btn("3 min","exp:3 min")],
-        [btn("5 min","exp:5 min"), btn("15 min","exp:15 min"), btn("30 min","exp:30 min")],
-        [btn("⬅️ Atrás","atras_activo")]])
 
 def precios_binance(simbolo, intervalo="1m"):
     for base in ["https://api.binance.com","https://api.binance.us","https://api1.binance.com"]:
@@ -143,7 +53,7 @@ def precios_binance(simbolo, intervalo="1m"):
 
 def precios_yahoo(simbolo, intervalo="1m"):
     try:
-        r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(simbolo)}",
+        r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(simbolo)}",
             params={"interval": intervalo, "range": "1d"},
             headers={"User-Agent":"Mozilla/5.0"}, timeout=8).json()
         cierres = r["chart"]["result"][0]["indicators"]["quote"][0]["close"]
@@ -184,57 +94,129 @@ def analizar_manual(modo, fuente_simbolo):
             "fuerza":int(min(95, 55 + abs(suma)*8 + abs(rsi-50)*0.4)),
             "votos":votos,"precio":p[-1]}
 
-def generar(chat):
-    e = estado[chat]; modo = e["modo"]
-    nombre_modo, nivel, lista = MODOS[modo]
-    nombre_activo, fs = lista[e["activo"]]; exp = e["exp"]
-    activo_limpio = nombre_activo.replace("⭐ ","")
-    foto_gen = banner("8a3b00", f"Generando indicador\nNIVEL {nivel}")
-    cabecera = f"⚡ Generando indicador — {activo_limpio}\n{nombre_modo} · ⏱ {exp}\n"
-    pantalla(chat, foto_gen, cabecera + "\n░░░░░░░░░░ 0%")
-    d = analizar_manual(modo, fs)
-    if modo == "trend":
-        pasos = ["Cotizaciones OTC conectadas", "Velas: 1m",
-            f"Tendencia (EMA 5/13): {d['tendencia'] if d else '...'}",
-            f"Confianza del indicador: {d['fuerza'] if d else '...'}%"]
+DATOS_APP = json.dumps({k:{"nombre":v[0],"nivel":v[1],
+    "activos":[a[0] for a in v[2]]} for k,v in MODOS.items()}, ensure_ascii=False)
+
+HTML = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>EXPOPRIME</title><style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#0b1622;color:#fff}
+.banner{background:linear-gradient(180deg,#123a8a,#081a3d);padding:34px 16px;text-align:center}
+.banner h1{margin:0;font-size:30px}.banner p{margin:6px 0 0;letter-spacing:2px;font-weight:bold}
+.naranja{background:radial-gradient(circle at 50% 0,#ff8a00,#3a1500 70%)}
+.roja{background:radial-gradient(circle at 50% 0,#ff2233,#200005 75%)}
+.verde{background:radial-gradient(circle at 50% 0,#00c853,#00240f 75%)}
+.circulo{width:74px;height:74px;border:4px solid #fff;border-radius:50%;margin:0 auto 14px;
+display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:bold}
+.lista{padding:14px}.btn{display:block;width:100%;padding:16px;margin:0 0 10px;border:0;border-radius:12px;
+background:#24384d;color:#fff;font-size:17px;text-align:left}
+.btn:active{background:#31506e}.desc{font-size:13px;opacity:.75;margin-top:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:14px}
+.grid .btn{text-align:center;margin:0}.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dos .btn{text-align:center}.info{padding:16px;font-size:17px;line-height:1.7}
+.barra{height:14px;background:#24384d;border-radius:8px;overflow:hidden;margin:14px 0}
+.barra div{height:100%;width:0;background:#ffb300;transition:width .7s}
+</style></head><body><div id="app"></div><script>
+const MODOS=__DATOS__;let modo=null,mercado=null,activo=null,exp=null;
+const app=document.getElementById('app');
+try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(e){}
+function pantalla(clase,titulo,sub,contenido){
+ app.innerHTML=`<div class="banner ${clase}"><h1>${titulo}</h1><p>${sub}</p></div>${contenido}`;
+ window.scrollTo(0,0)}
+function menu(){
+ let b=Object.entries(MODOS).map(([k,v])=>
+  `<button class="btn" onclick="elegirModo('${k}')">✅ ${v.nombre}
+   <div class="desc">${k=='trend'?'Indicador de tendencia':k=='quantum'?'Forex · Tendencia, RSI y volatilidad':
+   k=='pulse'?'Cripto · Solo cuando coinciden tres algoritmos':k=='wall'?'Acciones e índices · Consenso en 5 min':
+   'Todos los mercados · Solo indicadores fuertes'}</div></button>`).join('');
+ pantalla('','EXPOPRIME','PASO 1 · INDICADOR',`<div class="lista">${b}</div>`)}
+function elegirModo(k){modo=k;
+ pantalla('','Elige un mercado','PASO 2 · MERCADO',`<div class="lista">
+ <div class="dos"><button class="btn" onclick="elegirMercado('OTC')">OTC (24/7)</button>
+ <button class="btn" onclick="elegirMercado('Real')">Mercado real</button></div>
+ <button class="btn" onclick="menu()">⬅️ Atrás</button></div>`)}
+function elegirMercado(m){mercado=m;
+ let b=MODOS[modo].activos.map((a,i)=>`<button class="btn" onclick="elegirActivo(${i})">${a}</button>`).join('');
+ pantalla('','Elige un activo','PASO 3 · ACTIVO',`<div class="lista">${b}
+ <button class="btn" onclick="elegirModo(modo)">⬅️ Atrás</button></div>`)}
+function elegirActivo(i){activo=i;
+ let exps=['30 seg','1 min','3 min','5 min','15 min','30 min'];
+ let b=exps.map(x=>`<button class="btn" onclick="generar('${x}')">${x}</button>`).join('');
+ pantalla('','Elige la expiración','PASO 4 · EXPIRACIÓN',`<div class="grid">${b}</div>
+ <div class="lista"><button class="btn" onclick="elegirMercado(mercado)">⬅️ Atrás</button></div>`)}
+async function generar(x){exp=x;let nombre=MODOS[modo].activos[activo].replace('⭐ ','');
+ pantalla('naranja','Generando indicador','NIVEL '+MODOS[modo].nivel,
+ `<div class="info">⚡ Generando indicador — ${nombre}<br>${MODOS[modo].nombre} · ⏱ ${exp}
+ <div class="barra"><div id="bar"></div></div><b id="pct">0%</b><div id="pasos"></div></div>`);
+ let datos=null;
+ fetch(`/api/senal?modo=${modo}&activo=${activo}`).then(r=>r.json()).then(d=>datos=d);
+ let textos=['Cotizaciones OTC conectadas','Velas: '+(modo=='wall'?'5m':'1m')];
+ for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,800));
+  if(i==2&&datos)textos.push('Tendencia (EMA 12/26): '+datos.tendencia);
+  if(i==3&&datos&&modo!='trend')textos.push('RSI (14): '+datos.rsi+' '+datos.zona);
+  if(i==4&&datos&&modo!='trend')textos.push('Volatilidad: '+datos.volatilidad);
+  if(i==5&&datos)textos.push('Confianza del indicador: '+datos.fuerza+'%');
+  let pct=Math.round((i+1)/6*100);
+  document.getElementById('bar').style.width=pct+'%';
+  document.getElementById('pct').textContent=pct+'%';
+  document.getElementById('pasos').innerHTML=textos.map(t=>'▸ '+t).join('<br>')}
+ while(!datos)await new Promise(r=>setTimeout(r,500));
+ final(datos,nombre)}
+function final(d,nombre){
+ let botones=`<div class="lista"><button class="btn" style="text-align:center">🌐 Abrir plataforma</button>
+ <div class="dos"><button class="btn" onclick="generar(exp)">🔄 Nuevo indicador</button>
+ <button class="btn" onclick="elegirMercado(mercado)">⚙️ Cambiar parámetros</button></div>
+ <button class="btn" style="text-align:center" onclick="menu()">🏠 Menú</button></div>`;
+ if(d.error||(modo=='pulse'&&!(d.votos[0]==d.votos[1]&&d.votos[1]==d.votos[2]))||(modo=='expo'&&d.fuerza<70)){
+  pantalla('naranja','Sin entrada','ESPERAR',`<div class="info">⏳ ${MODOS[modo].nombre} · ${nombre}<br>
+  ${d.error?'No pude conectar con las cotizaciones.':'Los indicadores no coincidieron o no es fuerte.'}</div>${botones}`);return}
+ let arriba=d.direccion=='COMPRA';
+ let puntos='●'.repeat(Math.floor(d.fuerza/10))+'○'.repeat(10-Math.floor(d.fuerza/10));
+ let hora=new Date().toUTCString().slice(17,25)+' UTC';
+ app.innerHTML=`<div class="banner ${arriba?'verde':'roja'}">
+ <div class="circulo">${arriba?'↑':'↓'}</div><h1>Indicador: ${arriba?'ARRIBA':'ABAJO'}</h1>
+ <p>${arriba?'CALL · COMPRA':'PUT · VENTA'}</p></div>
+ <div class="info">🏆 ${MODOS[modo].nombre.toUpperCase()} · ${nombre}<br>
+ ${arriba?'🟢 ARRIBA':'🔴 ABAJO'}<br>⏱ Expiración: ${exp}<br>
+ 💪 Fuerza del indicador: Fuerte<br>${puntos} ${d.fuerza}%<br>🕐 ${hora}</div>${botones}`}
+menu();
+</script></body></html>""".replace("__DATOS__", DATOS_APP)
+
+def keep_alive():
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            u = urlparse(self.path)
+            if u.path == "/api/senal":
+                q = parse_qs(u.query)
+                modo = q.get("modo",["trend"])[0]
+                idx = int(q.get("activo",["0"])[0])
+                d = analizar_manual(modo, MODOS[modo][2][idx][1])
+                body = json.dumps(d or {"error": True}).encode()
+                self.send_response(200); self.send_header("Content-Type","application/json")
+                self.end_headers(); self.wfile.write(body); return
+            body = HTML.encode()
+            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
+            self.end_headers(); self.wfile.write(body)
+        def log_message(self, *a): pass
+    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
+Thread(target=keep_alive, daemon=True).start()
+
+def tg(metodo, **kw):
+    try: return requests.post(f"{API}/{metodo}", json=kw, timeout=15).json()
+    except Exception as e: print(metodo, e, flush=True); return {}
+
+def enviar(m, chat=None, botones=None):
+    kw = {"chat_id": chat or CHAT_ID, "text": m}
+    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
+    return tg("sendMessage", **kw)
+
+def abrir_app(chat):
+    if APP_URL:
+        enviar("📱 EXPOPRIME\n\nToca el botón y se abre la aplicación completa:",
+               chat, [[{"text":"📱 Abrir aplicación","web_app":{"url":APP_URL}}]])
     else:
-        pasos = ["Cotizaciones OTC conectadas",
-            f"Velas: {'5m' if modo=='wall' else '1m'}",
-            f"Tendencia (EMA 12/26): {d['tendencia'] if d else '...'}",
-            f"RSI (14): {d['rsi'] if d else '...'} {d['zona'] if d else ''}",
-            f"Volatilidad: {d['volatilidad'] if d else '...'}",
-            f"Confianza del indicador: {d['fuerza'] if d else '...'}%"]
-    hechos = []
-    for i, paso in enumerate(pasos):
-        time.sleep(0.9); hechos.append(paso)
-        pct = int((i+1)/len(pasos)*100)
-        barra = "█" * int(pct/10) + "░" * (10-int(pct/10))
-        editar_caption(chat, cabecera + f"\n{barra} {pct}%\n\n" + "\n".join("▸ " + x for x in hechos))
-    time.sleep(0.6)
-    botones = [[btn("🌐 Abrir plataforma","menu")],
-               [btn("🔄 Nuevo indicador","nuevo"), btn("⚙️ Cambiar parámetros","atras_activo")],
-               [btn("🏠 Menú","menu")]]
-    if not d:
-        editar_caption(chat, "⚠️ No pude conectar con las cotizaciones de ese activo. Prueba otro.", botones); return
-    if modo == "pulse" and not (d["votos"][0]==d["votos"][1]==d["votos"][2]):
-        editar_caption(chat, f"⏳ PULSE · {activo_limpio}\n\nSin entrada: los tres algoritmos no coincidieron.\nTendencia: {d['tendencia']} · RSI: {d['rsi']}", botones); return
-    if modo == "expo" and d["fuerza"] < 70:
-        editar_caption(chat, f"⏳ EXPOPRIME · {activo_limpio}\n\nSin entrada: indicador no es fuerte ({d['fuerza']}%).", botones); return
-    arriba = d["direccion"] == "COMPRA"
-    color = "007a33" if arriba else "8b0000"
-    flecha = "↑" if arriba else "↓"
-    titulo = "ARRIBA" if arriba else "ABAJO"
-    tipo = "CALL · COMPRA" if arriba else "PUT · VENTA"
-    foto_final = banner(color, f"{flecha}\nIndicador: {titulo}\n{tipo}")
-    puntos = "●" * int(d["fuerza"]/10) + "○" * (10-int(d["fuerza"]/10))
-    hora = datetime.datetime.utcnow().strftime("%H:%M:%S UTC")
-    final = (f"🏆 {nombre_modo.upper()} · {activo_limpio}\n"
-             f"{'🟢' if arriba else '🔴'} {titulo}\n"
-             f"⏱ Expiración: {exp}\n"
-             f"💪 Fuerza del indicador: Fuerte\n"
-             f"{puntos} {d['fuerza']}%\n"
-             f"🕐 {hora}")
-    pantalla(chat, foto_final, final, botones)
+        enviar("⚠️ Falta la URL de Render. Revisa que el servicio sea Web Service.", chat)
 
 def escuchar():
     offset = 0
@@ -245,35 +227,12 @@ def escuchar():
                 offset = u["update_id"]+1
                 if "message" in u:
                     chat = u["message"]["chat"]["id"]
-                    texto_msg = u["message"].get("text","")
-                    if texto_msg.startswith("/start") or texto_msg == "🏠 Menú":
-                        estado.setdefault(chat, {})["msg_id"] = None
+                    texto = u["message"].get("text","")
+                    if texto.startswith("/start") or texto == "🏠 Menú":
                         tg("sendMessage", chat_id=chat, text="👇 Botón fijo activado",
                            reply_markup={"keyboard":[[{"text":"🏠 Menú"}]],
                                          "resize_keyboard":True,"is_persistent":True})
-                        menu(chat)
-                if "callback_query" in u:
-                    cq = u["callback_query"]; chat = cq["message"]["chat"]["id"]; data = cq["data"]
-                    tg("answerCallbackQuery", callback_query_id=cq["id"])
-                    estado.setdefault(chat, {})["msg_id"] = cq["message"]["message_id"]
-                    if data == "menu": menu(chat)
-                    elif data.startswith("modo:"):
-                        msg = estado[chat]["msg_id"]
-                        estado[chat] = {"modo": data.split(":")[1], "pagina":0, "msg_id":msg}
-                        pedir_mercado(chat)
-                    elif data.startswith("mercado:"):
-                        estado[chat]["mercado"] = data.split(":")[1]; pedir_activo(chat)
-                    elif data.startswith("pag:"):
-                        estado[chat]["pagina"] += int(data.split(":")[1]); pedir_activo(chat)
-                    elif data.startswith("activo:"):
-                        estado[chat]["activo"] = int(data.split(":")[1]); pedir_expiracion(chat)
-                    elif data.startswith("exp:"):
-                        estado[chat]["exp"] = data.split(":",1)[1]
-                        Thread(target=generar, args=(chat,), daemon=True).start()
-                    elif data == "nuevo":
-                        Thread(target=generar, args=(chat,), daemon=True).start()
-                    elif data == "atras_mercado": pedir_mercado(chat)
-                    elif data == "atras_activo": pedir_activo(chat)
+                        abrir_app(chat)
         except Exception as e:
             print("escuchar", e, flush=True); time.sleep(5)
 
@@ -332,6 +291,9 @@ def automatico():
         time.sleep(300)
 
 time.sleep(5)
-enviar("✅ Bot V32 - Todo en un solo mensaje que se edita, igualito al video. Escribe /start")
+if APP_URL:
+    tg("setChatMenuButton", chat_id=int(CHAT_ID),
+       menu_button={"type":"web_app","text":"📱 Abrir app","web_app":{"url":APP_URL}})
+enviar("✅ Bot V33 - Aplicación completa igualita al video + señal normal. Escribe /start")
 Thread(target=automatico, daemon=True).start()
 escuchar()
