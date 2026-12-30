@@ -1,4 +1,4 @@
-import os, time, requests, datetime, math
+import os, time, requests, datetime, math, json
 from threading import Thread
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import quote
@@ -18,11 +18,10 @@ API = "https://api.telegram.org/bot" + str(TOKEN)
 def banner(color, texto):
     return f"https://placehold.co/1000x450/{color}/white/png?text={quote(texto)}"
 
-FOTO_MENU = banner("0a1e46", "EXPOPRIME\nElige un indicador")
+FOTO_MENU = banner("0a1e46", "EXPOPRIME\nPASO 1 · INDICADOR")
 FOTO_MERCADO = banner("0a2a6b", "Elige un mercado\nPASO 2 · MERCADO")
 FOTO_ACTIVO = banner("0a2a6b", "Elige un activo\nPASO 3 · ACTIVO")
 FOTO_EXP = banner("0a2a6b", "Elige la expiración\nPASO 4 · EXPIRACIÓN")
-FOTO_GENERANDO = banner("8a3b00", "Generando indicador\nNIVEL BRONCE")
 
 ACTIVOS = [
     ("RENDER OTC","RENDERUSDT"),("PEPE OTC","PEPEUSDT"),("FET OTC","FETUSDT"),
@@ -59,7 +58,6 @@ MODOS = {
     "wall": ("Wall Street","ORO",ACCIONES+OTROS),
     "expo": ("EXPOPRIME","DIAMANTE",FOREX+ACCIONES+CRIPTO+OTROS),
 }
-EXPIRACIONES = ["30 seg","1 min","3 min","5 min","15 min","30 min"]
 estado = {}
 
 def tg(metodo, **kw):
@@ -73,16 +71,29 @@ def enviar(m, chat=None, botones=None):
 
 def btn(texto, data): return {"text": texto, "callback_data": data}
 
-def enviar_foto(chat, foto, texto, botones=None):
+def pantalla(chat, foto, texto, botones=None):
+    # Todo en el mismo mensaje: si ya existe, lo edita; si no, lo crea
+    msg_id = estado.get(chat, {}).get("msg_id")
+    if msg_id:
+        kw = {"chat_id": chat, "message_id": msg_id,
+              "media": {"type": "photo", "media": foto, "caption": texto}}
+        if botones: kw["reply_markup"] = {"inline_keyboard": botones}
+        r = tg("editMessageMedia", **kw)
+        if r.get("ok"): return r
+        print("editar pantalla fallo", r, flush=True)
     kw = {"chat_id": chat, "photo": foto, "caption": texto}
     if botones: kw["reply_markup"] = {"inline_keyboard": botones}
     r = tg("sendPhoto", **kw)
-    if not r.get("ok"):
+    if r.get("ok"):
+        estado.setdefault(chat, {})["msg_id"] = r["result"]["message_id"]
+    else:
         print("foto fallo", r, flush=True)
-        return enviar(texto, chat, botones)
+        enviar(texto, chat, botones)
     return r
 
-def editar_caption(chat, msg_id, texto, botones=None):
+def editar_caption(chat, texto, botones=None):
+    msg_id = estado.get(chat, {}).get("msg_id")
+    if not msg_id: return
     kw = {"chat_id": chat, "message_id": msg_id, "caption": texto}
     if botones: kw["reply_markup"] = {"inline_keyboard": botones}
     return tg("editMessageCaption", **kw)
@@ -95,13 +106,13 @@ def menu(chat):
         "✅ Wall Street\nAcciones e índices · Consenso confirmado en gráfico de 5 min\n\n"
         "✅ EXPOPRIME\nTodos los mercados · Todas las verificaciones, solo indicadores fuertes\n\n"
         "Elige un indicador:")
-    enviar_foto(chat, FOTO_MENU, texto, [
+    pantalla(chat, FOTO_MENU, texto, [
         [btn("✅ Trend","modo:trend")],[btn("✅ Quantum","modo:quantum")],
         [btn("✅ Pulse","modo:pulse")],[btn("✅ Wall Street","modo:wall")],
         [btn("✅ EXPOPRIME","modo:expo")]])
 
 def pedir_mercado(chat):
-    enviar_foto(chat, FOTO_MERCADO, "⏱ Elige un mercado", [
+    pantalla(chat, FOTO_MERCADO, "⏱ Elige un mercado", [
         [btn("OTC (24/7)","mercado:OTC"), btn("Mercado real","mercado:Real")],
         [btn("⬅️ Atrás","menu")]])
 
@@ -114,10 +125,10 @@ def pedir_activo(chat):
     if (pag+1)*8 < len(lista): nav.append(btn("Siguiente ➡️","pag:1"))
     if nav: botones.append(nav)
     botones.append([btn("⬅️ Atrás","atras_mercado")])
-    enviar_foto(chat, FOTO_ACTIVO, "⏱ Elige un activo", botones)
+    pantalla(chat, FOTO_ACTIVO, "⏱ Elige un activo", botones)
 
 def pedir_expiracion(chat):
-    enviar_foto(chat, FOTO_EXP, "⏱ Elige la expiración", [
+    pantalla(chat, FOTO_EXP, "⏱ Elige la expiración", [
         [btn("30 seg","exp:30 seg"), btn("1 min","exp:1 min"), btn("3 min","exp:3 min")],
         [btn("5 min","exp:5 min"), btn("15 min","exp:15 min"), btn("30 min","exp:30 min")],
         [btn("⬅️ Atrás","atras_activo")]])
@@ -180,8 +191,7 @@ def generar(chat):
     activo_limpio = nombre_activo.replace("⭐ ","")
     foto_gen = banner("8a3b00", f"Generando indicador\nNIVEL {nivel}")
     cabecera = f"⚡ Generando indicador — {activo_limpio}\n{nombre_modo} · ⏱ {exp}\n"
-    r = enviar_foto(chat, foto_gen, cabecera + "\n░░░░░░░░░░ 0%")
-    msg_id = r.get("result",{}).get("message_id")
+    pantalla(chat, foto_gen, cabecera + "\n░░░░░░░░░░ 0%")
     d = analizar_manual(modo, fs)
     if modo == "trend":
         pasos = ["Cotizaciones OTC conectadas", "Velas: 1m",
@@ -199,25 +209,17 @@ def generar(chat):
         time.sleep(0.9); hechos.append(paso)
         pct = int((i+1)/len(pasos)*100)
         barra = "█" * int(pct/10) + "░" * (10-int(pct/10))
-        texto = cabecera + f"\n{barra} {pct}%\n\n" + "\n".join("▸ " + x for x in hechos)
-        if msg_id: editar_caption(chat, msg_id, texto)
+        editar_caption(chat, cabecera + f"\n{barra} {pct}%\n\n" + "\n".join("▸ " + x for x in hechos))
     time.sleep(0.6)
     botones = [[btn("🌐 Abrir plataforma","menu")],
                [btn("🔄 Nuevo indicador","nuevo"), btn("⚙️ Cambiar parámetros","atras_activo")],
                [btn("🏠 Menú","menu")]]
     if not d:
-        final = "⚠️ No pude conectar con las cotizaciones de ese activo. Prueba otro."
-        if msg_id: editar_caption(chat, msg_id, final, botones)
-        return
+        editar_caption(chat, "⚠️ No pude conectar con las cotizaciones de ese activo. Prueba otro.", botones); return
     if modo == "pulse" and not (d["votos"][0]==d["votos"][1]==d["votos"][2]):
-        final = (f"⏳ PULSE · {activo_limpio}\n\nSin entrada: los tres algoritmos no coincidieron.\n"
-                 f"Tendencia: {d['tendencia']} · RSI: {d['rsi']}")
-        if msg_id: editar_caption(chat, msg_id, final, botones)
-        return
+        editar_caption(chat, f"⏳ PULSE · {activo_limpio}\n\nSin entrada: los tres algoritmos no coincidieron.\nTendencia: {d['tendencia']} · RSI: {d['rsi']}", botones); return
     if modo == "expo" and d["fuerza"] < 70:
-        final = (f"⏳ EXPOPRIME · {activo_limpio}\n\nSin entrada: indicador no es fuerte ({d['fuerza']}%).")
-        if msg_id: editar_caption(chat, msg_id, final, botones)
-        return
+        editar_caption(chat, f"⏳ EXPOPRIME · {activo_limpio}\n\nSin entrada: indicador no es fuerte ({d['fuerza']}%).", botones); return
     arriba = d["direccion"] == "COMPRA"
     color = "007a33" if arriba else "8b0000"
     flecha = "↑" if arriba else "↓"
@@ -232,8 +234,7 @@ def generar(chat):
              f"💪 Fuerza del indicador: Fuerte\n"
              f"{puntos} {d['fuerza']}%\n"
              f"🕐 {hora}")
-    enviar_foto(chat, foto_final, final, botones)
-    if msg_id: tg("deleteMessage", chat_id=chat, message_id=msg_id)
+    pantalla(chat, foto_final, final, botones)
 
 def escuchar():
     offset = 0
@@ -246,6 +247,7 @@ def escuchar():
                     chat = u["message"]["chat"]["id"]
                     texto_msg = u["message"].get("text","")
                     if texto_msg.startswith("/start") or texto_msg == "🏠 Menú":
+                        estado.setdefault(chat, {})["msg_id"] = None
                         tg("sendMessage", chat_id=chat, text="👇 Botón fijo activado",
                            reply_markup={"keyboard":[[{"text":"🏠 Menú"}]],
                                          "resize_keyboard":True,"is_persistent":True})
@@ -253,10 +255,12 @@ def escuchar():
                 if "callback_query" in u:
                     cq = u["callback_query"]; chat = cq["message"]["chat"]["id"]; data = cq["data"]
                     tg("answerCallbackQuery", callback_query_id=cq["id"])
-                    estado.setdefault(chat, {})
+                    estado.setdefault(chat, {})["msg_id"] = cq["message"]["message_id"]
                     if data == "menu": menu(chat)
                     elif data.startswith("modo:"):
-                        estado[chat] = {"modo": data.split(":")[1], "pagina":0}; pedir_mercado(chat)
+                        msg = estado[chat]["msg_id"]
+                        estado[chat] = {"modo": data.split(":")[1], "pagina":0, "msg_id":msg}
+                        pedir_mercado(chat)
                     elif data.startswith("mercado:"):
                         estado[chat]["mercado"] = data.split(":")[1]; pedir_activo(chat)
                     elif data.startswith("pag:"):
@@ -328,6 +332,6 @@ def automatico():
         time.sleep(300)
 
 time.sleep(5)
-enviar("✅ Bot V31 - Igualito al video: banners por pasos, generando con barra y tarjeta final. Escribe /start")
+enviar("✅ Bot V32 - Todo en un solo mensaje que se edita, igualito al video. Escribe /start")
 Thread(target=automatico, daemon=True).start()
 escuchar()
