@@ -205,7 +205,12 @@ def escuchar():
                 offset = u["update_id"]+1
                 if "message" in u:
                     chat = u["message"]["chat"]["id"]
-                    if u["message"].get("text","").startswith("/start"): menu(chat)
+                    texto_msg = u["message"].get("text","")
+                    if texto_msg.startswith("/start") or texto_msg == "🏠 Menú":
+                        tg("sendMessage", chat_id=chat, text="👇 Botón fijo activado",
+                           reply_markup={"keyboard":[[{"text":"🏠 Menú"}]],
+                                         "resize_keyboard":True,"is_persistent":True})
+                        menu(chat)
                 if "callback_query" in u:
                     cq = u["callback_query"]; chat = cq["message"]["chat"]["id"]; data = cq["data"]
                     tg("answerCallbackQuery", callback_query_id=cq["id"])
@@ -284,6 +289,6 @@ def automatico():
         time.sleep(300)
 
 time.sleep(5)
-enviar("✅ Bot V27 - Igualito al video, con fotos, todo desbloqueado. Escribe /start")
+enviar("✅ Bot V28 - Igualito al video + botón fijo 🏠 Menú abajo. Escribe /start")
 Thread(target=automatico, daemon=True).start()
 escuchar()
