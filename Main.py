@@ -13,6 +13,8 @@ Thread(target=keep_alive, daemon=True).start()
 TOKEN = os.environ.get("TOKEN")
 CHAT_ID = os.environ.get("CHAT_ID")
 API = "https://api.telegram.org/bot" + str(TOKEN)
+FOTO_MENU = "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800"
+FOTO_AZUL = "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?w=800"
 
 ACTIVOS = [
     ("RENDER OTC","RENDERUSDT"),("PEPE OTC","PEPEUSDT"),("FET OTC","FETUSDT"),
@@ -28,7 +30,6 @@ FOTOS = {s:f"https://s2.coinmarketcap.com/static/img/coins/200x200/{i}.png" for 
     ("SUIUSDT",20947),("BTCUSDT",1),("ETHUSDT",1027),("SOLUSDT",5426),
     ("XRPUSDT",52),("ADAUSDT",2010),("LINKUSDT",1975),("SHIBUSDT",5994),("FLOKIUSDT",10804)]}
 
-# nombre visible -> (fuente, simbolo)  B=Binance, Y=Yahoo
 FOREX = [("⭐ EUR/USD OTC",("Y","EURUSD=X")),("⭐ GBP/USD OTC",("Y","GBPUSD=X")),
     ("⭐ AUD/CAD OTC",("Y","AUDCAD=X")),("⭐ USD/JPY OTC",("Y","JPY=X")),
     ("⭐ AUD/USD OTC",("Y","AUDUSD=X")),("⭐ USD/CAD OTC",("Y","USDCAD=X")),
@@ -44,14 +45,14 @@ OTROS = [("AUS 200 OTC",("Y","^AXJO")),("100 GBP OTC",("Y","^FTSE")),
     ("Brent Oil OTC",("Y","BZ=F")),("WTI Crude Oil OTC",("Y","CL=F")),
     ("Silver OTC",("Y","SI=F")),("Gold OTC",("Y","GC=F"))]
 MODOS = {
-    "trend":   ("Trend", FOREX+CRIPTO),
+    "trend": ("Trend", FOREX+CRIPTO),
     "quantum": ("Quantum", FOREX),
-    "pulse":   ("Pulse", CRIPTO),
-    "wall":    ("Wall Street", ACCIONES+OTROS),
-    "expo":    ("EXPOPRIME", FOREX+ACCIONES+CRIPTO+OTROS),
+    "pulse": ("Pulse", CRIPTO),
+    "wall": ("Wall Street", ACCIONES+OTROS),
+    "expo": ("EXPOPRIME", FOREX+ACCIONES+CRIPTO+OTROS),
 }
 EXPIRACIONES = ["30 seg","1 min","3 min","5 min","15 min","30 min"]
-estado = {}  # chat_id -> {modo, mercado, activo, pagina}
+estado = {}
 
 def tg(metodo, **kw):
     try: return requests.post(f"{API}/{metodo}", json=kw, timeout=15).json()
@@ -69,21 +70,28 @@ def editar(chat, msg_id, m, botones=None):
 
 def btn(texto, data): return {"text": texto, "callback_data": data}
 
+def enviar_foto(chat, foto, texto, botones):
+    r = tg("sendPhoto", chat_id=chat, photo=foto, caption=texto,
+           reply_markup={"inline_keyboard": botones})
+    if not r.get("ok"): enviar(texto, chat, botones)
+
 def menu(chat):
-    enviar("🏠 Menú principal\n\nElige un indicador:", chat, [
-        [btn("✅ Trend","modo:trend")],
-        [btn("✅ Quantum","modo:quantum")],
-        [btn("✅ Pulse","modo:pulse")],
-        [btn("✅ Wall Street","modo:wall")],
-        [btn("✅ EXPOPRIME","modo:expo")],
-    ])
+    texto = ("🏠 Menú principal\n\n"
+        "✅ Trend\nIndicador de tendencia\n\n"
+        "✅ Quantum\nForex · Tendencia, RSI y volatilidad con cotizaciones reales\n\n"
+        "✅ Pulse\nCripto · Solo cuando coinciden tres algoritmos\n\n"
+        "✅ Wall Street\nAcciones e índices · Consenso confirmado en gráfico de 5 min\n\n"
+        "✅ EXPOPRIME\nTodos los mercados · Todas las verificaciones, solo indicadores fuertes\n\n"
+        "Elige un indicador:")
+    enviar_foto(chat, FOTO_MENU, texto, [
+        [btn("✅ Trend","modo:trend")],[btn("✅ Quantum","modo:quantum")],
+        [btn("✅ Pulse","modo:pulse")],[btn("✅ Wall Street","modo:wall")],
+        [btn("✅ EXPOPRIME","modo:expo")]])
 
 def pedir_mercado(chat):
-    enviar("🔵 Elige un mercado", chat, [
-        [btn("OTC (24/7)","mercado:OTC")],
-        [btn("Mercado real","mercado:Real")],
-        [btn("⬅️ Atrás","menu")],
-    ])
+    enviar_foto(chat, FOTO_AZUL, "🔵 Elige un mercado", [
+        [btn("OTC (24/7)","mercado:OTC")],[btn("Mercado real","mercado:Real")],
+        [btn("⬅️ Atrás","menu")]])
 
 def pedir_activo(chat):
     e = estado[chat]; lista = MODOS[e["modo"]][1]; pag = e.get("pagina",0)
@@ -94,14 +102,13 @@ def pedir_activo(chat):
     if (pag+1)*8 < len(lista): nav.append(btn("Siguiente ➡️","pag:1"))
     if nav: botones.append(nav)
     botones.append([btn("⬅️ Atrás","atras_mercado")])
-    enviar("🔵 Elige un activo", chat, botones)
+    enviar_foto(chat, FOTO_AZUL, "🔵 Elige un activo", botones)
 
 def pedir_expiracion(chat):
     botones = [[btn(x, f"exp:{x}")] for x in EXPIRACIONES]
     botones.append([btn("⬅️ Atrás","atras_activo")])
-    enviar("⏱ Elige la expiración", chat, botones)
+    enviar_foto(chat, FOTO_AZUL, "🔵 Elige la expiración", botones)
 
-# ---------- datos ----------
 def precios_binance(simbolo, intervalo="1m"):
     for base in ["https://api.binance.com","https://api.binance.us","https://api1.binance.com"]:
         try:
@@ -139,42 +146,34 @@ def analizar_manual(modo, fuente_simbolo):
     intervalo = "5m" if modo == "wall" else "1m"
     p = precios_binance(simbolo, intervalo) if fuente=="B" else precios_yahoo(simbolo, intervalo)
     if not p: return None
-    e12, e26 = ema(p,12), ema(p,26)
-    tendencia = "alcista" if e12 > e26 else "bajista"
+    tendencia = "alcista" if ema(p,12) > ema(p,26) else "bajista"
     rsi = round(rsi_calc(p),1)
     zona = "sobrecompra" if rsi >= 70 else "sobreventa" if rsi <= 30 else "neutral"
     cambios = [abs(p[i]-p[i-1])/p[i-1]*100 for i in range(len(p)-14, len(p))]
     vol = sum(cambios)/len(cambios)
     volatilidad = "alta" if vol > 0.08 else "media" if vol > 0.03 else "baja"
-    macd = ema(p,12)-ema(p,26)
-    impulso = p[-1] - p[-4]
-    votos = [1 if tendencia=="alcista" else -1,
-             1 if rsi > 50 else -1,
-             1 if macd > 0 else -1,
-             1 if impulso > 0 else -1]
+    votos = [1 if tendencia=="alcista" else -1, 1 if rsi > 50 else -1,
+             1 if ema(p,12)-ema(p,26) > 0 else -1, 1 if p[-1]-p[-4] > 0 else -1]
     suma = sum(votos)
-    direccion = "COMPRA" if suma >= 0 else "VENTA"
-    fuerza = int(min(95, 55 + abs(suma)*8 + abs(rsi-50)*0.4))
     return {"tendencia":tendencia,"rsi":rsi,"zona":zona,"volatilidad":volatilidad,
-            "direccion":direccion,"fuerza":fuerza,"votos":votos,"precio":p[-1]}
+            "direccion":"COMPRA" if suma >= 0 else "VENTA",
+            "fuerza":int(min(95, 55 + abs(suma)*8 + abs(rsi-50)*0.4)),
+            "votos":votos,"precio":p[-1]}
 
 def generar(chat):
     e = estado[chat]; modo = e["modo"]; nombre_modo = MODOS[modo][0]
-    nombre_activo, fs = MODOS[modo][1][e["activo"]]
-    exp = e["exp"]
+    nombre_activo, fs = MODOS[modo][1][e["activo"]]; exp = e["exp"]
     r = enviar(f"⏳ Generando indicador · {nombre_modo.upper()}\n\n0%", chat)
     msg_id = r.get("result",{}).get("message_id")
     d = analizar_manual(modo, fs)
-    pasos = ["Cotizaciones OTC conectadas",
-             f"Velas: {'5m' if modo=='wall' else '1m'}",
-             f"Tendencia (EMA 12/26): {d['tendencia'] if d else '...'}",
-             f"RSI (14): {d['rsi'] if d else '...'} {d['zona'] if d else ''}",
-             f"Volatilidad: {d['volatilidad'] if d else '...'}",
-             f"Confianza del indicador: {d['fuerza'] if d else '...'}%"]
+    pasos = ["Cotizaciones OTC conectadas", f"Velas: {'5m' if modo=='wall' else '1m'}",
+        f"Tendencia (EMA 12/26): {d['tendencia'] if d else '...'}",
+        f"RSI (14): {d['rsi'] if d else '...'} {d['zona'] if d else ''}",
+        f"Volatilidad: {d['volatilidad'] if d else '...'}",
+        f"Confianza del indicador: {d['fuerza'] if d else '...'}%"]
     texto = f"⏳ Generando indicador · {nombre_modo.upper()}\n"
     for i, paso in enumerate(pasos):
-        time.sleep(0.8)
-        texto += f"\n✅ {paso}"
+        time.sleep(0.8); texto += f"\n✅ {paso}"
         if msg_id: editar(chat, msg_id, texto + f"\n\n{int((i+1)/len(pasos)*100)}%")
     time.sleep(0.5)
     if not d:
@@ -189,14 +188,11 @@ def generar(chat):
         arriba = d["direccion"] == "COMPRA"
         hora = datetime.datetime.utcnow().strftime("%H:%M UTC")
         final = (f"{'🟢' if arriba else '🔴'} Indicador: {'ARRIBA, CALL · COMPRA' if arriba else 'ABAJO, PUT · VENTA'}\n\n"
-                 f"{nombre_modo.upper()} · {nombre_activo}\n"
-                 f"Expiración: {exp}\nFuerza: Fuerte {d['fuerza']}%\n"
-                 f"Tendencia (EMA 12/26): {d['tendencia']}\n"
+                 f"{nombre_modo.upper()} · {nombre_activo}\nExpiración: {exp}\n"
+                 f"Fuerza: Fuerte {d['fuerza']}%\nTendencia (EMA 12/26): {d['tendencia']}\n"
                  f"Zona RSI: {d['zona']} ({d['rsi']})\nVolatilidad: {d['volatilidad']}\n{hora}")
-    botones = [[btn("📈 Abrir plataforma","menu")],
-               [btn("🔄 Nuevo indicador","nuevo")],
-               [btn("⚙️ Cambiar parámetros","atras_activo")],
-               [btn("🏠 Menú","menu")]]
+    botones = [[btn("📈 Abrir plataforma","menu")],[btn("🔄 Nuevo indicador","nuevo")],
+               [btn("⚙️ Cambiar parámetros","atras_activo")],[btn("🏠 Menú","menu")]]
     if msg_id: editar(chat, msg_id, final, botones)
     else: enviar(final, chat, botones)
 
@@ -233,7 +229,6 @@ def escuchar():
         except Exception as e:
             print("escuchar", e, flush=True); time.sleep(5)
 
-# ---------- señal normal automática (la tuya) ----------
 def enviar_con_foto(m, simbolo):
     foto = FOTOS.get(simbolo)
     if foto:
@@ -242,8 +237,7 @@ def enviar_con_foto(m, simbolo):
     enviar(m)
 
 def analizar(activo):
-    nombre, simbolo = activo
-    p = precios_binance(simbolo)
+    nombre, simbolo = activo; p = precios_binance(simbolo)
     if not p: return None
     precio = p[-1]; ult = p[-20:]; sma = sum(ult)/20
     desv = math.sqrt(sum((x-sma)**2 for x in ult)/20)
@@ -261,8 +255,7 @@ def senal():
     if not analizados:
         enviar("⚠️ No pude conectar ahora, reintentando en 5 minutos."); return
     ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
-    hora_actual = ahora.strftime("%I:%M:%S %p")
-    candidatos = []
+    hora_actual = ahora.strftime("%I:%M:%S %p"); candidatos = []
     for d in analizados:
         if d["rsi"] <= 35 and d["posicion"] <= 0.15:
             candidatos.append({**d,"direccion":"COMPRA","fuerza":round((35-d["rsi"])+(0.15-d["posicion"])*100)})
@@ -291,6 +284,6 @@ def automatico():
         time.sleep(300)
 
 time.sleep(5)
-enviar("✅ Bot V26 - Señal normal automática + manual igualita al video, todo desbloqueado. Escribe /start")
+enviar("✅ Bot V27 - Igualito al video, con fotos, todo desbloqueado. Escribe /start")
 Thread(target=automatico, daemon=True).start()
 escuchar()
