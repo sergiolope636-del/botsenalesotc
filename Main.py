@@ -198,3 +198,62 @@ function final(d,nombre){
  💪 Fuerza del indicador: Fuerte<br>${puntos} ${d.fuerza}%<br>🕐 ${hora}</div>${botones}`}
 menu();
 </script></body></html>""".replace("__DATOS__", DATOS_APP)
+def keep_alive():
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            u = urlparse(self.path)
+            if u.path == "/api/senal":
+                q = parse_qs(u.query)
+                modo = q.get("modo",["trend"])[0]
+                idx = int(q.get("activo",["0"])[0])
+                d = analizar_manual(modo, MODOS[modo][2][idx][1])
+                body = json.dumps(d or {"error": True}).encode()
+                self.send_response(200); self.send_header("Content-Type","application/json")
+                self.end_headers(); self.wfile.write(body); return
+            body = HTML.encode()
+            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
+            self.end_headers(); self.wfile.write(body)
+        def log_message(self, *a): pass
+    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
+Thread(target=keep_alive, daemon=True).start()
+
+def tg(metodo, **kw):
+    try: return requests.post(f"{API}/{metodo}", json=kw, timeout=15).json()
+    except Exception as e: print(metodo, e, flush=True); return {}
+
+def enviar(m, chat=None, botones=None):
+    kw = {"chat_id": chat or CHAT_ID, "text": m}
+    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
+    return tg("sendMessage", **kw)
+
+def abrir_app(chat):
+    if APP_URL:
+        enviar("📱 EXPOPRIME\n\nToca el botón y se abre la aplicación completa:",
+               chat, [[{"text":"📱 Abrir aplicación","web_app":{"url":APP_URL}}]])
+    else:
+        enviar("⚠️ Falta la URL de Render. Revisa que el servicio sea Web Service.", chat)
+
+def escuchar():
+    offset = 0
+    while True:
+        try:
+            r = requests.get(f"{API}/getUpdates", params={"offset":offset,"timeout":30}, timeout=35).json()
+            for u in r.get("result",[]):
+                offset = u["update_id"]+1
+                if "message" in u:
+                    chat = u["message"]["chat"]["id"]
+                    texto = u["message"].get("text","")
+                    if texto.startswith("/start") or texto == "🏠 Menú":
+                        tg("sendMessage", chat_id=chat, text="👇 Botón fijo activado",
+                           reply_markup={"keyboard":[[{"text":"🏠 Menú"}]],
+                                         "resize_keyboard":True,"is_persistent":True})
+                        abrir_app(chat)
+        except Exception as e:
+            print("escuchar", e, flush=True); time.sleep(5)
+
+def enviar_con_foto(m, simbolo):
+    foto = FOTOS.get(simbolo)
+    if foto:
+        r = tg("sendPhoto", chat_id=CHAT_ID, photo=foto, caption=m)
+        if r.get("ok"): return
+    enviar(m)
