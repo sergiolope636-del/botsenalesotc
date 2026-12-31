@@ -256,4 +256,70 @@ def enviar_con_foto(m, simbolo):
     if foto:
         r = tg("sendPhoto", chat_id=CHAT_ID, photo=foto, caption=m)
         if r.get("ok"): return
-    enviar(m)
+    enviar(m)def analizar(activo):
+    nombre, simbolo = activo; p = precios_binance(simbolo)
+    if not p: return None
+    precio = p[-1]; ult = p[-20:]; sma = sum(ult)/20
+    desv = math.sqrt(sum((x-sma)**2 for x in ult)/20)
+    sup, inf = sma+2*desv, sma-2*desv
+    pos = (precio-inf)/(sup-inf) if sup > inf else 0.5
+    return {"par":nombre,"simbolo":simbolo,"precio":precio,"precios":p,
+            "rsi":round(rsi_calc(p),1),"posicion":round(pos,3)}
+
+def condicion_auto(q, direccion):
+    r = rsi_calc(q); ult = q[-20:]; sma = sum(ult)/20
+    desv = math.sqrt(sum((x-sma)**2 for x in ult)/20)
+    sup, inf = sma+2*desv, sma-2*desv
+    pos = (q[-1]-inf)/(sup-inf) if sup > inf else 0.5
+    if direccion == "COMPRA": return r <= 35 and pos <= 0.15
+    return r >= 65 and pos >= 0.85
+
+def senal():
+    analizados = []
+    for a in ACTIVOS:
+        d = analizar(a)
+        if d: analizados.append(d)
+        time.sleep(0.2)
+    if not analizados:
+        enviar("⚠️ No pude conectar ahora, reintentando en 5 minutos."); return
+    ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
+    hora_actual = ahora.strftime("%I:%M:%S %p"); candidatos = []
+    for d in analizados:
+        if d["rsi"] <= 35 and d["posicion"] <= 0.15:
+            confianza, casos, ganados = confianza_historica(d["precios"], "COMPRA",
+                lambda q: condicion_auto(q, "COMPRA"))
+            candidatos.append({**d,"direccion":"COMPRA","fuerza":confianza,"casos":casos,"ganados":ganados})
+        elif d["rsi"] >= 65 and d["posicion"] >= 0.85:
+            confianza, casos, ganados = confianza_historica(d["precios"], "VENTA",
+                lambda q: condicion_auto(q, "VENTA"))
+            candidatos.append({**d,"direccion":"VENTA","fuerza":confianza,"casos":casos,"ganados":ganados})
+    if not candidatos:
+        enviar(f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} criptos y ninguna dio con la estrategia.\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada.")
+        return
+    candidatos.sort(key=lambda x: x["fuerza"], reverse=True)
+    m = candidatos[0]; par_base = m["par"].replace(" OTC","")
+    entrada = (ahora + datetime.timedelta(minutes=3)).replace(second=0,microsecond=0).strftime("%I:%M %p")
+    direccion = "🟢 COMPRA - LONG 🟢" if m["direccion"]=="COMPRA" else "🔴 VENTA - SHORT 🔴"
+    texto = (f"📊 SENAL NORMAL - OTC 1M\n\nPar: {m['par']}\nTipo: 🔴 OTC - En Exnova buscalo como {m['par']}\n"
+             f"Direccion: {direccion}\nFuerza: {m['fuerza']}%\n"
+             f"Confianza real basada en: {m['casos']} casos parecidos, gano {m['ganados']}\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\n"
+             f"Ahora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {m['precio']}\n"
+             f"RSI en Binance: {m['rsi']}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n"
+             f"🧠 POR QUE:\nNormal, sin invertir: Binance dice {m['direccion']} con RSI {m['rsi']} en zona extrema, buscando rebote.\n\n"
+             f"👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M.")
+    enviar_con_foto(texto, m["simbolo"])
+
+def automatico():
+    time.sleep(10)
+    while True:
+        try: senal()
+        except Exception as e: print(e, flush=True)
+        time.sleep(300)
+
+time.sleep(5)
+if APP_URL:
+    tg("setChatMenuButton", chat_id=int(CHAT_ID),
+       menu_button={"type":"web_app","text":"📱 Abrir app","web_app":{"url":APP_URL}})
+enviar("✅ Bot V33 - Aplicación completa igualita al video + señal normal. Escribe /start")
+Thread(target=automatico, daemon=True).start()
+escuchar()
