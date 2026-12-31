@@ -209,8 +209,8 @@ function final(d,nombre){
  <div class="info">🏆 ${MODOS[modo].nombre.toUpperCase()} · ${nombre}<br>
  ${arriba?'🟢 ARRIBA':'🔴 ABAJO'}<br>⏱ Expiración: ${exp}<br>
  📊 ${d.temporalidades||''}<br>
- 💪 Fuerza del indicador: ${d.fuerza>=70?'Fuerte':d.fuerza>=50?'Media':'Débil'}
-menu();
+ 💪 Fuerza del indicador: ${d.fuerza>=70?'Fuerte':d.fuerza>=50?'Media':'Débil'}<br>${puntos} ${d.fuerza}%<br>🕐 ${hora}</div>${botones}`}
+menu();menu();
 </script></body></html>""".replace("__DATOS__", DATOS_APP)
 def keep_alive():
     class H(BaseHTTPRequestHandler):
