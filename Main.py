@@ -136,4 +136,65 @@ background:#24384d;color:#fff;font-size:17px;text-align:left}
 </style></head><body><div id="app"></div><script>
 const MODOS=__DATOS__;let modo=null,mercado=null,activo=null,exp=null;
 const app=document.getElementById('app');
-try{Telegram.WebApp.ready();Telegram.WebApp.expand()}
+try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(e){}
+function pantalla(clase,titulo,sub,contenido){
+ app.innerHTML=`<div class="banner ${clase}"><h1>${titulo}</h1><p>${sub}</p></div>${contenido}`;
+ window.scrollTo(0,0)}
+function menu(){
+ let b=Object.entries(MODOS).map(([k,v])=>
+  `<button class="btn" onclick="elegirModo('${k}')">✅ ${v.nombre}
+   <div class="desc">${k=='trend'?'Indicador de tendencia':k=='quantum'?'Forex · Tendencia, RSI y volatilidad':
+   k=='pulse'?'Cripto · Solo cuando coinciden tres algoritmos':k=='wall'?'Acciones e índices · Consenso en 5 min':
+   'Todos los mercados · Solo indicadores fuertes'}</div></button>`).join('');
+ pantalla('','EXPOPRIME','PASO 1 · INDICADOR',`<div class="lista">${b}</div>`)}
+function elegirModo(k){modo=k;
+ pantalla('','Elige un mercado','PASO 2 · MERCADO',`<div class="lista">
+ <div class="dos"><button class="btn" onclick="elegirMercado('OTC')">OTC (24/7)</button>
+ <button class="btn" onclick="elegirMercado('Real')">Mercado real</button></div>
+ <button class="btn" onclick="menu()">⬅️ Atrás</button></div>`)}
+function elegirMercado(m){mercado=m;
+ let b=MODOS[modo].activos.map((a,i)=>`<button class="btn" onclick="elegirActivo(${i})">${a}</button>`).join('');
+ pantalla('','Elige un activo','PASO 3 · ACTIVO',`<div class="lista">${b}
+ <button class="btn" onclick="elegirModo(modo)">⬅️ Atrás</button></div>`)}
+function elegirActivo(i){activo=i;
+ let exps=['30 seg','1 min','3 min','5 min','15 min','30 min'];
+ let b=exps.map(x=>`<button class="btn" onclick="generar('${x}')">${x}</button>`).join('');
+ pantalla('','Elige la expiración','PASO 4 · EXPIRACIÓN',`<div class="grid">${b}</div>
+ <div class="lista"><button class="btn" onclick="elegirMercado(mercado)">⬅️ Atrás</button></div>`)}
+async function generar(x){exp=x;let nombre=MODOS[modo].activos[activo].replace('⭐ ','');
+ pantalla('naranja','Generando indicador','NIVEL '+MODOS[modo].nivel,
+ `<div class="info">⚡ Generando indicador — ${nombre}<br>${MODOS[modo].nombre} · ⏱ ${exp}
+ <div class="barra"><div id="bar"></div></div><b id="pct">0%</b><div id="pasos"></div></div>`);
+ let datos=null;
+ fetch(`/api/senal?modo=${modo}&activo=${activo}`).then(r=>r.json()).then(d=>datos=d);
+ let textos=['Cotizaciones OTC conectadas','Velas: '+(modo=='wall'?'5m':'1m')];
+ for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,800));
+  if(i==2&&datos)textos.push('Tendencia (EMA 12/26): '+datos.tendencia);
+  if(i==3&&datos&&modo!='trend')textos.push('RSI (14): '+datos.rsi+' '+datos.zona);
+  if(i==4&&datos&&modo!='trend')textos.push('Volatilidad: '+datos.volatilidad);
+  if(i==5&&datos)textos.push('Confianza real del indicador: '+datos.fuerza+'% ('+datos.ganados+' de '+datos.casos+' casos parecidos)');
+  let pct=Math.round((i+1)/6*100);
+  document.getElementById('bar').style.width=pct+'%';
+  document.getElementById('pct').textContent=pct+'%';
+  document.getElementById('pasos').innerHTML=textos.map(t=>'▸ '+t).join('<br>')}
+ while(!datos)await new Promise(r=>setTimeout(r,500));
+ final(datos,nombre)}
+function final(d,nombre){
+ let botones=`<div class="lista"><button class="btn" style="text-align:center">🌐 Abrir plataforma</button>
+ <div class="dos"><button class="btn" onclick="generar(exp)">🔄 Nuevo indicador</button>
+ <button class="btn" onclick="elegirMercado(mercado)">⚙️ Cambiar parámetros</button></div>
+ <button class="btn" style="text-align:center" onclick="menu()">🏠 Menú</button></div>`;
+ if(d.error||(modo=='pulse'&&!(d.votos[0]==d.votos[1]&&d.votos[1]==d.votos[2]))||(modo=='expo'&&d.fuerza<70)){
+  pantalla('naranja','Sin entrada','ESPERAR',`<div class="info">⏳ ${MODOS[modo].nombre} · ${nombre}<br>
+  ${d.error?'No pude conectar con las cotizaciones.':'Los indicadores no coincidieron o no es fuerte.'}</div>${botones}`);return}
+ let arriba=d.direccion=='COMPRA';
+ let puntos='●'.repeat(Math.floor(d.fuerza/10))+'○'.repeat(10-Math.floor(d.fuerza/10));
+ let hora=new Date().toUTCString().slice(17,25)+' UTC';
+ app.innerHTML=`<div class="banner ${arriba?'verde':'roja'}">
+ <div class="circulo">${arriba?'↑':'↓'}</div><h1>Indicador: ${arriba?'ARRIBA':'ABAJO'}</h1>
+ <p>${arriba?'CALL · COMPRA':'PUT · VENTA'}</p></div>
+ <div class="info">🏆 ${MODOS[modo].nombre.toUpperCase()} · ${nombre}<br>
+ ${arriba?'🟢 ARRIBA':'🔴 ABAJO'}<br>⏱ Expiración: ${exp}<br>
+ 💪 Fuerza del indicador: Fuerte<br>${puntos} ${d.fuerza}%<br>🕐 ${hora}</div>${botones}`}
+menu();
+</script></body></html>""".replace("__DATOS__", DATOS_APP)
