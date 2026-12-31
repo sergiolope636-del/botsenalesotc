@@ -54,7 +54,7 @@ def precios_binance(simbolo, intervalo="1m"):
 def precios_yahoo(simbolo, intervalo="1m"):
     try:
         r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(simbolo)}",
-            params={"interval": intervalo, "range": "1d"},
+            params={"interval": intervalo, "range": "5d" if intervalo in ("15m","30m") else "1d"},
             headers={"User-Agent":"Mozilla/5.0"}, timeout=8).json()
         cierres = r["chart"]["result"][0]["indicators"]["quote"][0]["close"]
         p = [float(x) for x in cierres if x]
@@ -103,10 +103,22 @@ def analizar_manual(modo, fuente_simbolo):
     votos = votos_de(p)
     suma = sum(votos)
     direccion = "COMPRA" if suma >= 0 else "VENTA"
+    votos_tf = []
+    detalle_tf = []
+    for intervalo_tf in ["1m","5m","15m","30m"]:
+        q = precios_binance(simbolo, intervalo_tf) if fuente=="B" else precios_yahoo(simbolo, intervalo_tf)
+        if q and len(q) > 30:
+            v = 1 if ema(q,12) > ema(q,26) else -1
+            votos_tf.append(v)
+            detalle_tf.append(intervalo_tf + (" alcista" if v > 0 else " bajista"))
+    temporalidades = " · ".join(detalle_tf)
+    if votos_tf and sum(votos_tf) != 0:
+        direccion = "COMPRA" if sum(votos_tf) > 0 else "VENTA"
+        tendencia = "alcista" if sum(votos_tf) > 0 else "bajista"
     confianza, casos, ganados = confianza_historica(p, direccion,
         lambda q: (sum(votos_de(q)) >= 0) == (direccion == "COMPRA") and abs(sum(votos_de(q))) >= abs(suma))
     return {"tendencia":tendencia,"rsi":rsi,"zona":zona,"volatilidad":volatilidad,
-            "direccion":direccion,
+            "direccion":direccion,"temporalidades":temporalidades,
             "fuerza":confianza,"casos":casos,"ganados":ganados,
             "votos":votos,"precio":p[-1]}
 
@@ -167,9 +179,10 @@ async function generar(x){exp=x;let nombre=MODOS[modo].activos[activo].replace('
  <div class="barra"><div id="bar"></div></div><b id="pct">0%</b><div id="pasos"></div></div>`);
  let datos=null;
  fetch(`/api/senal?modo=${modo}&activo=${activo}`).then(r=>r.json()).then(d=>datos=d);
- let textos=['Cotizaciones OTC conectadas','Velas: '+(modo=='wall'?'5m':'1m')];
+ let textos=['Cotizaciones OTC conectadas','Velas: 1m · 5m · 15m · 30m'];
  for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,800));
   if(i==2&&datos)textos.push('Tendencia (EMA 12/26): '+datos.tendencia);
+  if(i==2&&datos&&datos.temporalidades)textos.push('Temporalidades: '+datos.temporalidades);
   if(i==3&&datos&&modo!='trend')textos.push('RSI (14): '+datos.rsi+' '+datos.zona);
   if(i==4&&datos&&modo!='trend')textos.push('Volatilidad: '+datos.volatilidad);
   if(i==5&&datos)textos.push('Confianza real del indicador: '+datos.fuerza+'% ('+datos.ganados+' de '+datos.casos+' casos parecidos)');
@@ -195,6 +208,7 @@ function final(d,nombre){
  <p>${arriba?'CALL · COMPRA':'PUT · VENTA'}</p></div>
  <div class="info">🏆 ${MODOS[modo].nombre.toUpperCase()} · ${nombre}<br>
  ${arriba?'🟢 ARRIBA':'🔴 ABAJO'}<br>⏱ Expiración: ${exp}<br>
+ 📊 ${d.temporalidades||''}<br>
  💪 Fuerza del indicador: Fuerte<br>${puntos} ${d.fuerza}%<br>🕐 ${hora}</div>${botones}`}
 menu();
 </script></body></html>""".replace("__DATOS__", DATOS_APP)
@@ -256,7 +270,7 @@ def enviar_con_foto(m, simbolo):
     if foto:
         r = tg("sendPhoto", chat_id=CHAT_ID, photo=foto, caption=m)
         if r.get("ok"): return
-      enviar(m)
+    enviar(m)
 def analizar(activo):
     nombre, simbolo = activo; p = precios_binance(simbolo)
     if not p: return None
