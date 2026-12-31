@@ -75,6 +75,16 @@ def rsi_calc(p, periodo=14):
     if ag == 0: return 0
     return 100 - (100/(1+ag/al))
 
+def confianza_historica(p, direccion, es_caso):
+    casos = 0; ganados = 0
+    for i in range(30, len(p)-1):
+        if es_caso(p[:i+1]):
+            casos += 1
+            if (direccion == "COMPRA" and p[i+1] > p[i]) or (direccion == "VENTA" and p[i+1] < p[i]):
+                ganados += 1
+    confianza = round(ganados/casos*100) if casos else 0
+    return confianza, casos, ganados
+
 def analizar_manual(modo, fuente_simbolo):
     fuente, simbolo = fuente_simbolo
     intervalo = "5m" if modo == "wall" else "1m"
@@ -86,12 +96,18 @@ def analizar_manual(modo, fuente_simbolo):
     cambios = [abs(p[i]-p[i-1])/p[i-1]*100 for i in range(len(p)-14, len(p))]
     vol = sum(cambios)/len(cambios)
     volatilidad = "alta" if vol > 0.08 else "media" if vol > 0.03 else "baja"
-    votos = [1 if tendencia=="alcista" else -1, 1 if rsi > 50 else -1,
-             1 if ema(p,12)-ema(p,26) > 0 else -1, 1 if p[-1]-p[-4] > 0 else -1]
+    def votos_de(q):
+        r = rsi_calc(q)
+        return [1 if ema(q,12) > ema(q,26) else -1, 1 if r > 50 else -1,
+                1 if ema(q,12)-ema(q,26) > 0 else -1, 1 if q[-1]-q[-4] > 0 else -1]
+    votos = votos_de(p)
     suma = sum(votos)
+    direccion = "COMPRA" if suma >= 0 else "VENTA"
+    confianza, casos, ganados = confianza_historica(p, direccion,
+        lambda q: (sum(votos_de(q)) >= 0) == (direccion == "COMPRA") and abs(sum(votos_de(q))) >= abs(suma))
     return {"tendencia":tendencia,"rsi":rsi,"zona":zona,"volatilidad":volatilidad,
-            "direccion":"COMPRA" if suma >= 0 else "VENTA",
-            "fuerza":int(min(95, 55 + abs(suma)*8 + abs(rsi-50)*0.4)),
+            "direccion":direccion,
+            "fuerza":confianza,"casos":casos,"ganados":ganados,
             "votos":votos,"precio":p[-1]}
 
 DATOS_APP = json.dumps({k:{"nombre":v[0],"nivel":v[1],
@@ -120,180 +136,4 @@ background:#24384d;color:#fff;font-size:17px;text-align:left}
 </style></head><body><div id="app"></div><script>
 const MODOS=__DATOS__;let modo=null,mercado=null,activo=null,exp=null;
 const app=document.getElementById('app');
-try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(e){}
-function pantalla(clase,titulo,sub,contenido){
- app.innerHTML=`<div class="banner ${clase}"><h1>${titulo}</h1><p>${sub}</p></div>${contenido}`;
- window.scrollTo(0,0)}
-function menu(){
- let b=Object.entries(MODOS).map(([k,v])=>
-  `<button class="btn" onclick="elegirModo('${k}')">✅ ${v.nombre}
-   <div class="desc">${k=='trend'?'Indicador de tendencia':k=='quantum'?'Forex · Tendencia, RSI y volatilidad':
-   k=='pulse'?'Cripto · Solo cuando coinciden tres algoritmos':k=='wall'?'Acciones e índices · Consenso en 5 min':
-   'Todos los mercados · Solo indicadores fuertes'}</div></button>`).join('');
- pantalla('','EXPOPRIME','PASO 1 · INDICADOR',`<div class="lista">${b}</div>`)}
-function elegirModo(k){modo=k;
- pantalla('','Elige un mercado','PASO 2 · MERCADO',`<div class="lista">
- <div class="dos"><button class="btn" onclick="elegirMercado('OTC')">OTC (24/7)</button>
- <button class="btn" onclick="elegirMercado('Real')">Mercado real</button></div>
- <button class="btn" onclick="menu()">⬅️ Atrás</button></div>`)}
-function elegirMercado(m){mercado=m;
- let b=MODOS[modo].activos.map((a,i)=>`<button class="btn" onclick="elegirActivo(${i})">${a}</button>`).join('');
- pantalla('','Elige un activo','PASO 3 · ACTIVO',`<div class="lista">${b}
- <button class="btn" onclick="elegirModo(modo)">⬅️ Atrás</button></div>`)}
-function elegirActivo(i){activo=i;
- let exps=['30 seg','1 min','3 min','5 min','15 min','30 min'];
- let b=exps.map(x=>`<button class="btn" onclick="generar('${x}')">${x}</button>`).join('');
- pantalla('','Elige la expiración','PASO 4 · EXPIRACIÓN',`<div class="grid">${b}</div>
- <div class="lista"><button class="btn" onclick="elegirMercado(mercado)">⬅️ Atrás</button></div>`)}
-async function generar(x){exp=x;let nombre=MODOS[modo].activos[activo].replace('⭐ ','');
- pantalla('naranja','Generando indicador','NIVEL '+MODOS[modo].nivel,
- `<div class="info">⚡ Generando indicador — ${nombre}<br>${MODOS[modo].nombre} · ⏱ ${exp}
- <div class="barra"><div id="bar"></div></div><b id="pct">0%</b><div id="pasos"></div></div>`);
- let datos=null;
- fetch(`/api/senal?modo=${modo}&activo=${activo}`).then(r=>r.json()).then(d=>datos=d);
- let textos=['Cotizaciones OTC conectadas','Velas: '+(modo=='wall'?'5m':'1m')];
- for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,800));
-  if(i==2&&datos)textos.push('Tendencia (EMA 12/26): '+datos.tendencia);
-  if(i==3&&datos&&modo!='trend')textos.push('RSI (14): '+datos.rsi+' '+datos.zona);
-  if(i==4&&datos&&modo!='trend')textos.push('Volatilidad: '+datos.volatilidad);
-  if(i==5&&datos)textos.push('Confianza del indicador: '+datos.fuerza+'%');
-  let pct=Math.round((i+1)/6*100);
-  document.getElementById('bar').style.width=pct+'%';
-  document.getElementById('pct').textContent=pct+'%';
-  document.getElementById('pasos').innerHTML=textos.map(t=>'▸ '+t).join('<br>')}
- while(!datos)await new Promise(r=>setTimeout(r,500));
- final(datos,nombre)}
-function final(d,nombre){
- let botones=`<div class="lista"><button class="btn" style="text-align:center">🌐 Abrir plataforma</button>
- <div class="dos"><button class="btn" onclick="generar(exp)">🔄 Nuevo indicador</button>
- <button class="btn" onclick="elegirMercado(mercado)">⚙️ Cambiar parámetros</button></div>
- <button class="btn" style="text-align:center" onclick="menu()">🏠 Menú</button></div>`;
- if(d.error||(modo=='pulse'&&!(d.votos[0]==d.votos[1]&&d.votos[1]==d.votos[2]))||(modo=='expo'&&d.fuerza<70)){
-  pantalla('naranja','Sin entrada','ESPERAR',`<div class="info">⏳ ${MODOS[modo].nombre} · ${nombre}<br>
-  ${d.error?'No pude conectar con las cotizaciones.':'Los indicadores no coincidieron o no es fuerte.'}</div>${botones}`);return}
- let arriba=d.direccion=='COMPRA';
- let puntos='●'.repeat(Math.floor(d.fuerza/10))+'○'.repeat(10-Math.floor(d.fuerza/10));
- let hora=new Date().toUTCString().slice(17,25)+' UTC';
- app.innerHTML=`<div class="banner ${arriba?'verde':'roja'}">
- <div class="circulo">${arriba?'↑':'↓'}</div><h1>Indicador: ${arriba?'ARRIBA':'ABAJO'}</h1>
- <p>${arriba?'CALL · COMPRA':'PUT · VENTA'}</p></div>
- <div class="info">🏆 ${MODOS[modo].nombre.toUpperCase()} · ${nombre}<br>
- ${arriba?'🟢 ARRIBA':'🔴 ABAJO'}<br>⏱ Expiración: ${exp}<br>
- 💪 Fuerza del indicador: Fuerte<br>${puntos} ${d.fuerza}%<br>🕐 ${hora}</div>${botones}`}
-menu();
-</script></body></html>""".replace("__DATOS__", DATOS_APP)
-
-def keep_alive():
-    class H(BaseHTTPRequestHandler):
-        def do_GET(self):
-            u = urlparse(self.path)
-            if u.path == "/api/senal":
-                q = parse_qs(u.query)
-                modo = q.get("modo",["trend"])[0]
-                idx = int(q.get("activo",["0"])[0])
-                d = analizar_manual(modo, MODOS[modo][2][idx][1])
-                body = json.dumps(d or {"error": True}).encode()
-                self.send_response(200); self.send_header("Content-Type","application/json")
-                self.end_headers(); self.wfile.write(body); return
-            body = HTML.encode()
-            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
-            self.end_headers(); self.wfile.write(body)
-        def log_message(self, *a): pass
-    HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 10000))), H).serve_forever()
-Thread(target=keep_alive, daemon=True).start()
-
-def tg(metodo, **kw):
-    try: return requests.post(f"{API}/{metodo}", json=kw, timeout=15).json()
-    except Exception as e: print(metodo, e, flush=True); return {}
-
-def enviar(m, chat=None, botones=None):
-    kw = {"chat_id": chat or CHAT_ID, "text": m}
-    if botones: kw["reply_markup"] = {"inline_keyboard": botones}
-    return tg("sendMessage", **kw)
-
-def abrir_app(chat):
-    if APP_URL:
-        enviar("📱 EXPOPRIME\n\nToca el botón y se abre la aplicación completa:",
-               chat, [[{"text":"📱 Abrir aplicación","web_app":{"url":APP_URL}}]])
-    else:
-        enviar("⚠️ Falta la URL de Render. Revisa que el servicio sea Web Service.", chat)
-
-def escuchar():
-    offset = 0
-    while True:
-        try:
-            r = requests.get(f"{API}/getUpdates", params={"offset":offset,"timeout":30}, timeout=35).json()
-            for u in r.get("result",[]):
-                offset = u["update_id"]+1
-                if "message" in u:
-                    chat = u["message"]["chat"]["id"]
-                    texto = u["message"].get("text","")
-                    if texto.startswith("/start") or texto == "🏠 Menú":
-                        tg("sendMessage", chat_id=chat, text="👇 Botón fijo activado",
-                           reply_markup={"keyboard":[[{"text":"🏠 Menú"}]],
-                                         "resize_keyboard":True,"is_persistent":True})
-                        abrir_app(chat)
-        except Exception as e:
-            print("escuchar", e, flush=True); time.sleep(5)
-
-def enviar_con_foto(m, simbolo):
-    foto = FOTOS.get(simbolo)
-    if foto:
-        r = tg("sendPhoto", chat_id=CHAT_ID, photo=foto, caption=m)
-        if r.get("ok"): return
-    enviar(m)
-
-def analizar(activo):
-    nombre, simbolo = activo; p = precios_binance(simbolo)
-    if not p: return None
-    precio = p[-1]; ult = p[-20:]; sma = sum(ult)/20
-    desv = math.sqrt(sum((x-sma)**2 for x in ult)/20)
-    sup, inf = sma+2*desv, sma-2*desv
-    pos = (precio-inf)/(sup-inf) if sup > inf else 0.5
-    return {"par":nombre,"simbolo":simbolo,"precio":precio,
-            "rsi":round(rsi_calc(p),1),"posicion":round(pos,3)}
-
-def senal():
-    analizados = []
-    for a in ACTIVOS:
-        d = analizar(a)
-        if d: analizados.append(d)
-        time.sleep(0.2)
-    if not analizados:
-        enviar("⚠️ No pude conectar ahora, reintentando en 5 minutos."); return
-    ahora = datetime.datetime.now() - datetime.timedelta(hours=5)
-    hora_actual = ahora.strftime("%I:%M:%S %p"); candidatos = []
-    for d in analizados:
-        if d["rsi"] <= 35 and d["posicion"] <= 0.15:
-            candidatos.append({**d,"direccion":"COMPRA","fuerza":round((35-d["rsi"])+(0.15-d["posicion"])*100)})
-        elif d["rsi"] >= 65 and d["posicion"] >= 0.85:
-            candidatos.append({**d,"direccion":"VENTA","fuerza":round((d["rsi"]-65)+(d["posicion"]-0.85)*100)})
-    if not candidatos:
-        enviar(f"⏳ SIN ENTRADA - ESPERAR\n\nAnalice {len(analizados)} criptos y ninguna dio con la estrategia.\n\nAhora son: {hora_actual}\nVuelvo a analizar en 5 minutos. No entres en nada.")
-        return
-    candidatos.sort(key=lambda x: x["fuerza"], reverse=True)
-    m = candidatos[0]; par_base = m["par"].replace(" OTC","")
-    entrada = (ahora + datetime.timedelta(minutes=3)).replace(second=0,microsecond=0).strftime("%I:%M %p")
-    direccion = "🟢 COMPRA - LONG 🟢" if m["direccion"]=="COMPRA" else "🔴 VENTA - SHORT 🔴"
-    texto = (f"📊 SENAL NORMAL - OTC 1M\n\nPar: {m['par']}\nTipo: 🔴 OTC - En Exnova buscalo como {m['par']}\n"
-             f"Direccion: {direccion}\nFuerza: {m['fuerza']}%\n\n⏰ ENTRAR A LAS: {entrada} EN PUNTO\n"
-             f"Ahora son: {hora_actual}\nExpiracion: 1M - 1 MINUTO\nPrecio en Binance: {m['precio']}\n"
-             f"RSI en Binance: {m['rsi']}\nCriptos que dieron: {len(candidatos)} de {len(analizados)} analizadas\n\n"
-             f"🧠 POR QUE:\nNormal, sin invertir: Binance dice {m['direccion']} con RSI {m['rsi']} en zona extrema, buscando rebote.\n\n"
-             f"👉 En Exnova busca {par_base} OTC a las {entrada} en punto. Velas 1M y operacion 1M.")
-    enviar_con_foto(texto, m["simbolo"])
-
-def automatico():
-    time.sleep(10)
-    while True:
-        try: senal()
-        except Exception as e: print(e, flush=True)
-        time.sleep(300)
-
-time.sleep(5)
-if APP_URL:
-    tg("setChatMenuButton", chat_id=int(CHAT_ID),
-       menu_button={"type":"web_app","text":"📱 Abrir app","web_app":{"url":APP_URL}})
-enviar("✅ Bot V33 - Aplicación completa igualita al video + señal normal. Escribe /start")
-Thread(target=automatico, daemon=True).start()
-escuchar()
+try{Telegram.WebApp.ready();Telegram.WebApp.expand()}
