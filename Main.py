@@ -257,7 +257,6 @@ def enviar_con_foto(m, simbolo):
         r = tg("sendPhoto", chat_id=CHAT_ID, photo=foto, caption=m)
         if r.get("ok"): return
       enviar(m)
-
 def analizar(activo):
     nombre, simbolo = activo; p = precios_binance(simbolo)
     if not p: return None
